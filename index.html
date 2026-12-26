@@ -2,923 +2,509 @@
 <html lang="vi">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover">
-<title>HuyDaiXuVN — VIP LC79 Portal</title>
-<script src="https://cdn.tailwindcss.com"></script>
-<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
-<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LC79 Portal</title>
 <style>
 :root {
-    --bg: #f8fafc;
-    --bg-2: #ffffff;
+    --bg: #f4f6f8;
     --card: #ffffff;
-    --gold: #d4af37;
-    --gold-l: #8b6508;
-    --gold-d: #6b4d05;
-    --text: #0f172a;
-    --muted: #64748b;
-    --border: rgba(212, 175, 55, 0.35);
-    --border-2: rgba(212, 175, 55, 0.75);
-    --red: #dc2626;
-    --green: #059669;
-    --blue: #2563eb;
+    --text: #111827;
+    --muted: #6b7280;
+    --border: #e5e7eb;
+    --primary: #2563eb;
+    --primary-hover: #1d4ed8;
+    --success: #059669;
+    --danger: #dc2626;
+    --danger-bg: #fef2f2;
+    --danger-border: #fecaca;
 }
-* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; }
-html, body {
-    margin: 0; padding: 0; width: 100%; min-height: 100dvh;
-    background: radial-gradient(circle at 15% 0%, rgba(212,175,55,0.08), transparent 45%),
-                radial-gradient(circle at 85% 100%, rgba(59,130,246,0.06), transparent 45%),
-                var(--bg);
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+    font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
     color: var(--text);
-    font-family: 'Inter', sans-serif;
-    touch-action: pan-x pan-y; overscroll-behavior: none; overflow-x: hidden;
-}
-input, select { font-size: 16px !important; }
-.mono { font-family: 'JetBrains Mono', monospace; }
-.font-display { font-family: 'Cinzel', serif; letter-spacing: 0.02em; }
-
-.glass-card {
-    background: linear-gradient(145deg, #ffffff, #f8fafc);
-    backdrop-filter: blur(20px);
-    -webkit-backdrop-filter: blur(20px);
-    border: 1px solid var(--border);
-    border-radius: 22px;
-    box-shadow: 0 20px 50px -25px rgba(212,175,55,0.25), 0 0 24px -10px rgba(212,175,55,0.10), 0 4px 12px -4px rgba(15,23,42,0.06);
-    position: relative;
-    overflow: hidden;
-}
-.glass-card::before {
-    content: ''; position: absolute; top: 0; left: 0; right: 0; height: 1px;
-    background: linear-gradient(90deg, transparent, rgba(212,175,55,0.6), transparent);
-}
-.glass-card::after {
-    content: ''; position: absolute; inset: 0;
-    background: radial-gradient(circle at 20% 0%, rgba(212,175,55,0.06), transparent 45%);
-    pointer-events: none;
-}
-.glass-card > * { position: relative; z-index: 1; }
-
-.stat-tile {
-    background: linear-gradient(145deg, #ffffff, #fafbfc);
-    border: 1px solid var(--border);
-    border-radius: 14px;
-    box-shadow: 0 2px 8px -4px rgba(15,23,42,0.08);
-}
-.gold-text {
-    background: linear-gradient(135deg, #d4af37 0%, #a67c00 50%, #8b6508 100%);
-    -webkit-background-clip: text;
-    -webkit-text-fill-color: transparent;
-    background-clip: text;
-    font-weight: 700;
-}
-.gold-btn {
-    background: linear-gradient(135deg, #f5d76e 0%, #d4af37 50%, #b8860b 100%);
-    color: #0a0e1a;
-    font-weight: 700;
-    border: none;
-    box-shadow: 0 8px 20px -8px rgba(212,175,55,0.55), 0 0 0 1px rgba(255,215,0,0.25) inset;
-    transition: all 0.2s ease;
-}
-.gold-btn:hover { box-shadow: 0 12px 28px -8px rgba(212,175,55,0.75), 0 0 0 1px rgba(255,215,0,0.45) inset; transform: translateY(-1px); }
-.gold-btn:active { transform: translateY(0) scale(0.98); }
-.gold-btn:disabled { opacity: 0.55; cursor: not-allowed; }
-
-.ghost-btn {
-    background: rgba(212,175,55,0.08);
-    color: var(--gold-l);
-    border: 1px solid var(--border);
-    font-weight: 600;
-    transition: all 0.2s;
-}
-.ghost-btn:hover { background: rgba(212,175,55,0.16); border-color: var(--border-2); }
-
-.input-dark {
-    width: 100%; padding: 10px 12px;
-    background: #ffffff;
-    border: 1px solid var(--border);
-    border-radius: 12px;
-    color: var(--text);
-    font-size: 14px;
-    transition: all 0.15s;
-}
-.input-dark:focus { outline: none; border-color: var(--gold); box-shadow: 0 0 0 3px rgba(212,175,55,0.18); }
-.input-dark::placeholder { color: #94a3b8; }
-
-.vip-seekbar-track {
-    background: linear-gradient(180deg, #f1f5f9 0%, #e2e8f0 100%);
-    border: 1px solid var(--border);
-    position: relative; overflow: hidden;
-}
-.vip-seekbar-track::before {
-    content: ''; position: absolute; inset: 0;
-    background-image: repeating-linear-gradient(90deg, transparent 0, transparent calc(25% - 1px), rgba(212,175,55,0.2) calc(25% - 1px), rgba(212,175,55,0.2) 25%);
-    pointer-events: none;
-}
-.vip-seekbar-fill {
-    background: linear-gradient(90deg, #a67c00 0%, #d4af37 55%, #f5d76e 100%);
-    box-shadow: 0 0 14px rgba(212,175,55,0.6);
-    transition: width 0.7s cubic-bezier(0.22,1,0.36,1);
-    position: relative;
-}
-.vip-seekbar-fill::after {
-    content: ''; position: absolute; right: -2px; top: -2px; bottom: -2px; width: 10px;
-    background: radial-gradient(circle, #fff, #f5d76e);
-    border-radius: 999px;
-    box-shadow: 0 0 10px #d4af37;
-}
-
-.token-value {
-    background: #f8fafc;
-    border: 1px solid var(--border);
-    border-radius: 12px;
-    padding: 10px 12px; font-size: 11px; color: #334155;
-    word-break: break-all; max-height: 68px; overflow-y: auto;
     line-height: 1.5;
+    min-height: 100vh;
 }
-.token-value::-webkit-scrollbar { width: 4px; height: 4px; }
-.token-value::-webkit-scrollbar-thumb { background: var(--gold); border-radius: 999px; }
-
-.copy-btn {
-    display: inline-flex; align-items: center; gap: 4px;
-    padding: 4px 10px; border-radius: 8px;
-    background: rgba(212,175,55,0.12);
-    color: var(--gold-l);
-    font-size: 10px; font-weight: 600;
-    border: 1px solid var(--border);
-    cursor: pointer; transition: all 0.15s;
-}
-.copy-btn:hover { background: rgba(212,175,55,0.28); }
-.copy-btn:active { transform: scale(0.95); }
-.copy-btn.copied { background: var(--green); color: white; border-color: var(--green); }
-
-.service-row {
-    display: flex; align-items: center; justify-content: space-between;
-    padding: 12px 14px; border-radius: 14px;
-    background: linear-gradient(145deg, #ffffff, #fafbfc);
-    border: 1px solid var(--border);
-    transition: all 0.2s; cursor: pointer;
-}
-.service-row:hover { background: rgba(212,175,55,0.06); border-color: var(--border-2); transform: translateY(-1px); }
-.service-row:active { transform: translateY(0); }
-
-.amount-chip {
-    padding: 6px 12px; border-radius: 10px;
-    background: rgba(212,175,55,0.08);
-    border: 1px solid var(--border);
-    font-size: 11px; font-weight: 700; color: var(--gold-l);
-    cursor: pointer; transition: all 0.15s;
-}
-.amount-chip.active {
-    background: linear-gradient(135deg, #f5d76e, #d4af37);
-    color: #0a0e1a; border-color: var(--gold);
-    box-shadow: 0 4px 12px -4px rgba(212,175,55,0.6);
-}
-
-.qr-box {
-    background: #ffffff; border: 2px solid var(--gold); border-radius: 18px;
-    padding: 12px; display: flex; align-items: center; justify-content: center;
-    box-shadow: 0 0 24px -8px rgba(212,175,55,0.5);
-}
-.qr-box img { width: 200px; height: 200px; object-fit: contain; border-radius: 10px; }
-
-.crown-icon {
-    display: inline-block;
-    width: 18px; height: 18px;
-    background: linear-gradient(135deg, #f5d76e, #d4af37);
-    clip-path: polygon(50% 0%, 61% 35%, 100% 35%, 68% 57%, 79% 100%, 50% 78%, 21% 100%, 32% 57%, 0% 35%, 39% 35%);
-}
-
-.swal2-popup {
-    font-family: 'Inter', sans-serif !important;
-    border-radius: 20px !important;
-    background: linear-gradient(145deg, #ffffff, #f8fafc) !important;
-    border: 1px solid var(--border) !important;
-    color: var(--text) !important;
-    box-shadow: 0 20px 60px -15px rgba(15,23,42,0.15), 0 0 40px -10px rgba(212,175,55,0.25) !important;
-    padding: 20px !important;
-}
-.swal2-title { color: var(--gold-l) !important; }
-.swal2-html-container { color: var(--text) !important; }
-.swal2-confirm { background: linear-gradient(135deg, #f5d76e, #d4af37) !important; color: #0a0e1a !important; font-weight: 700 !important; }
-.swal2-cancel { background: #e2e8f0 !important; color: #0f172a !important; }
-
+.mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
 .hidden { display: none !important; }
-.scroll-x::-webkit-scrollbar { height: 4px; }
-.scroll-x::-webkit-scrollbar-thumb { background: var(--gold); border-radius: 999px; }
 
-.nav-btn { color: var(--muted); transition: all 0.2s; }
-.nav-btn.active { color: var(--gold-l); font-weight: 700; }
-.nav-btn .nav-icon-wrap {
-    width: 34px; height: 24px; border-radius: 8px;
-    display: flex; align-items: center; justify-content: center;
-    transition: all 0.2s;
+header {
+    background: var(--card);
+    border-bottom: 1px solid var(--border);
+    position: sticky;
+    top: 0;
+    z-index: 20;
 }
-.nav-btn.active .nav-icon-wrap {
-    background: linear-gradient(135deg, #f5d76e, #d4af37);
-    color: #0a0e1a;
-    box-shadow: 0 4px 10px -4px rgba(212,175,55,0.7);
+.header-inner {
+    max-width: 720px;
+    margin: 0 auto;
+    padding: 12px 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+.brand { font-weight: 700; font-size: 16px; }
+.brand span { color: var(--muted); font-weight: 400; font-size: 12px; margin-left: 6px; }
+.header-right { display: flex; align-items: center; gap: 8px; }
+.status-badge {
+    font-size: 12px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: #f3f4f6;
+    color: var(--muted);
+    border: 1px solid var(--border);
+}
+.status-badge.online { background: #ecfdf5; color: var(--success); border-color: #a7f3d0; }
+
+.container {
+    max-width: 720px;
+    margin: 0 auto;
+    padding: 16px 16px 40px;
+}
+
+.tabs {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px;
+    background: var(--card);
+    padding: 6px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    margin-bottom: 16px;
+}
+.tab-btn {
+    border: none;
+    background: transparent;
+    padding: 8px 6px;
+    border-radius: 7px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--muted);
+    cursor: pointer;
+}
+.tab-btn.active { background: var(--primary); color: #fff; }
+
+.card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 18px;
+    margin-bottom: 14px;
+}
+.card h2 { font-size: 16px; font-weight: 700; margin-bottom: 4px; }
+.sub { font-size: 12px; color: var(--muted); margin-bottom: 14px; }
+
+.field { margin-bottom: 12px; }
+.field label { display: block; font-size: 12px; font-weight: 600; margin-bottom: 4px; color: #374151; }
+input, select {
+    width: 100%;
+    padding: 10px 12px;
+    border: 1px solid #d1d5db;
+    border-radius: 8px;
+    font-size: 14px;
+    background: #fff;
+    color: var(--text);
+}
+input:focus, select:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(37,99,235,0.12); }
+input[readonly] { background: #f3f4f6; }
+
+.btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 10px 14px;
+    border-radius: 8px;
+    border: 1px solid transparent;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+}
+.btn:disabled { opacity: 0.6; cursor: not-allowed; }
+.btn-full { width: 100%; }
+.btn-primary { background: var(--primary); color: #fff; }
+.btn-primary:hover { background: var(--primary-hover); }
+.btn-outline { background: #fff; color: var(--text); border-color: var(--border); }
+.btn-outline:hover { background: #f9fafb; }
+.btn-sm { padding: 5px 10px; font-size: 12px; border-radius: 6px; }
+.btn-danger { background: #fff; color: var(--danger); border-color: var(--danger-border); }
+
+.alert {
+    padding: 10px 12px;
+    border-radius: 8px;
+    font-size: 13px;
+    margin-top: 12px;
+    word-break: break-word;
+}
+.alert-error { background: var(--danger-bg); color: var(--danger); border: 1px solid var(--danger-border); }
+.alert-success { background: #ecfdf5; color: var(--success); border: 1px solid #a7f3d0; }
+
+.grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.stat {
+    background: #f9fafb;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 12px;
+}
+.stat-label { font-size: 11px; color: var(--muted); }
+.stat-value { font-size: 18px; font-weight: 700; margin-top: 2px; }
+
+.progress-track {
+    width: 100%;
+    height: 10px;
+    background: #e5e7eb;
+    border-radius: 999px;
+    overflow: hidden;
+    margin: 8px 0 6px;
+}
+.progress-fill { height: 100%; background: var(--primary); width: 0%; transition: width 0.3s; }
+
+.row-between { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.token-box {
+    background: #f9fafb;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 10px;
+    font-size: 11px;
+    word-break: break-all;
+    max-height: 64px;
+    overflow-y: auto;
+    margin-top: 4px;
+}
+
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+.chip {
+    padding: 6px 12px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: #fff;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+}
+.chip.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+
+.qr-wrap {
+    text-align: center;
+    padding: 12px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    margin: 12px 0;
+    background: #fff;
+}
+.qr-wrap img { max-width: 200px; height: auto; }
+
+.wallet-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 12px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: #fff;
+    cursor: pointer;
+    width: 100%;
+    text-align: left;
+    margin-bottom: 6px;
+}
+.wallet-item:hover { background: #f9fafb; border-color: var(--primary); }
+
+.doc-item {
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 12px;
+    margin-bottom: 10px;
+    background: #f9fafb;
+}
+.method {
+    font-size: 10px;
+    font-weight: 700;
+    padding: 2px 6px;
+    border-radius: 4px;
+    background: #dbeafe;
+    color: var(--primary);
+}
+
+#toast {
+    position: fixed;
+    left: 50%;
+    bottom: 20px;
+    transform: translateX(-50%);
+    background: #111827;
+    color: #fff;
+    padding: 10px 16px;
+    border-radius: 8px;
+    font-size: 13px;
+    z-index: 50;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s;
+    max-width: 90vw;
+    text-align: center;
+}
+#toast.show { opacity: 1; }
+#toast.error { background: var(--danger); }
+#toast.success { background: var(--success); }
+
+@media (max-width: 480px) {
+    .grid-2 { grid-template-columns: 1fr; }
+    .tab-btn { font-size: 12px; padding: 8px 4px; }
 }
 </style>
 </head>
-<body class="min-h-dvh flex flex-col select-none">
+<body>
 
-<header class="sticky top-0 z-30 border-b bg-white/90" style="backdrop-filter:blur(20px); border-color:var(--border); box-shadow:0 2px 12px -6px rgba(212,175,55,0.15)">
-    <div class="max-w-3xl mx-auto px-3 flex items-center justify-between" style="height:56px">
-        <div class="flex items-center gap-2.5">
-            <div class="w-8 h-8 rounded-lg flex items-center justify-center font-extrabold text-[11px]" style="background:linear-gradient(135deg,#f5d76e,#d4af37); color:#0a0e1a; box-shadow:0 4px 12px -4px rgba(212,175,55,0.8)">HDX</div>
-            <div class="leading-tight">
-                <div class="text-[13px] font-extrabold gold-text font-display">HuyDaiXuVN</div>
-                <div class="text-[10px]" style="color:var(--muted)">VIP LC79 Portal</div>
-            </div>
-        </div>
-        <div class="flex items-center gap-1.5">
-            <span id="headerStatusBadge" class="inline-flex items-center gap-1 px-2 py-1 rounded-full text-[10px] font-semibold bg-white" style="border:1px solid var(--border); color:var(--muted)">
-                <span class="w-1.5 h-1.5 rounded-full bg-slate-400"></span> Chưa đăng nhập
-            </span>
-            <button id="headerLogoutBtn" title="Đăng xuất" class="hidden p-1.5 rounded-lg ghost-btn cursor-pointer">
-                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a2 2 0 01-2 2H6a2 2 0 01-2-2V7a2 2 0 012-2h5a2 2 0 012 2v1" />
-                </svg>
-            </button>
+<header>
+    <div class="header-inner">
+        <div class="brand">LC79 Portal <span>v2.1</span></div>
+        <div class="header-right">
+            <span id="statusBadge" class="status-badge">Chưa đăng nhập</span>
+            <button id="logoutBtn" class="btn btn-sm btn-danger hidden">Đăng xuất</button>
         </div>
     </div>
 </header>
 
-<main class="flex-1 w-full max-w-3xl mx-auto px-3 pt-4 pb-24">
+<main class="container">
+    <nav class="tabs">
+        <button class="tab-btn active" data-tab="home">Tài khoản</button>
+        <button class="tab-btn" data-tab="wallet">Nạp / Rút</button>
+        <button class="tab-btn" data-tab="giftcode">Giftcode</button>
+        <button class="tab-btn" data-tab="docs">API</button>
+    </nav>
 
     <!-- TAB 1: HOME -->
-    <section id="tab-home" class="tab-panel space-y-3">
-
-        <div id="loginCard" class="max-w-[400px] mx-auto glass-card p-6">
-            <div class="mb-5">
-                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-semibold" style="background:rgba(212,175,55,0.10); border:1px solid var(--border); color:var(--gold-l)">
-                    <span class="crown-icon"></span> VIP LOBBY GATEWAY
-                </span>
-                <h1 class="text-2xl font-extrabold font-display mt-3 gold-text">Đăng nhập</h1>
-                <p class="text-[11px] mt-1" style="color:var(--muted)">Kết nối LC79 · VIP Point · Token tự động</p>
-            </div>
-
-            <form id="loginForm" class="space-y-3" autocomplete="off">
-                <div>
-                    <label for="username" class="block text-[11px] font-semibold mb-1.5" style="color:var(--gold-l)">Tài khoản</label>
-                    <input id="username" type="text" placeholder="Nhập tài khoản" class="input-dark">
+    <section id="tab-home" class="tab-panel">
+        <div id="loginCard" class="card" style="max-width:420px;margin:0 auto;">
+            <h2>Đăng nhập LC79</h2>
+            <p class="sub">Nhập tài khoản và mật khẩu (hoặc mã MD5).</p>
+            <form id="loginForm" autocomplete="off">
+                <div class="field">
+                    <label for="username">Tài khoản</label>
+                    <input id="username" type="text" placeholder="Nhập tài khoản" required>
                 </div>
-                <div>
-                    <label for="password" class="block text-[11px] font-semibold mb-1.5" style="color:var(--gold-l)">Mật khẩu</label>
-                    <input id="password" type="password" placeholder="Mật khẩu hoặc mã MD5" class="input-dark">
+                <div class="field">
+                    <label for="password">Mật khẩu</label>
+                    <input id="password" type="password" placeholder="Nhập mật khẩu hoặc MD5" required>
                 </div>
-                <button id="submitBtn" type="submit" class="w-full py-3 rounded-xl gold-btn text-[14px] flex items-center justify-center gap-2 cursor-pointer mt-2">
-                    <span id="btnText">ĐĂNG NHẬP VIP</span>
-                    <svg id="btnSpinner" class="hidden w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24">
-                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path>
-                    </svg>
-                </button>
-                <p class="text-[10px] text-center pt-1" style="color:var(--muted)">Phiên đăng nhập sẽ được lưu tự động trên thiết bị này</p>
+                <button id="loginBtn" type="submit" class="btn btn-primary btn-full">Đăng nhập</button>
             </form>
+            <div id="loginError" class="alert alert-error hidden"></div>
         </div>
 
-        <div id="accountCard" class="hidden max-w-[460px] mx-auto space-y-3">
-
-            <div class="glass-card p-4">
-                <div class="flex items-center justify-between">
+        <div id="accountCard" class="hidden">
+            <div class="card">
+                <div class="row-between" style="margin-bottom:12px;">
                     <div>
-                        <p class="text-[10px]" style="color:var(--muted)">Tài khoản</p>
-                        <h2 id="accNickname" class="text-lg font-bold gold-text font-display leading-tight">---</h2>
+                        <div class="stat-label">Tài khoản</div>
+                        <h2 id="accNickname" style="margin:0;">---</h2>
                     </div>
-                    <span id="vipBadgeLevel" class="px-3 py-1 rounded-full text-[11px] font-extrabold" style="background:linear-gradient(135deg,#f5d76e,#d4af37); color:#0a0e1a; box-shadow:0 4px 12px -4px rgba(212,175,55,0.7)">
-                        VIP 1
-                    </span>
+                    <div style="display:flex;gap:6px;align-items:center;">
+                        <span id="vipBadge" class="status-badge online">VIP 1</span>
+                        <button id="refreshVipBtn" class="btn btn-sm btn-outline">Làm mới</button>
+                    </div>
+                </div>
+                <div class="grid-2">
+                    <div class="stat">
+                        <div class="stat-label">Số dư VIN</div>
+                        <div id="vinBalance" class="stat-value mono">0</div>
+                    </div>
+                    <div class="stat">
+                        <div class="stat-label">Xu</div>
+                        <div id="xuBalance" class="stat-value mono">0</div>
+                    </div>
                 </div>
             </div>
 
-            <div class="glass-card p-4">
-                <div class="flex items-center justify-between mb-1">
-                    <span class="text-[11px]" style="color:var(--muted)">Số dư VIN</span>
-                    <span class="text-[10px] font-semibold text-emerald-600 flex items-center gap-1">
-                        <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> Active
-                    </span>
+            <div class="card">
+                <div class="row-between">
+                    <span style="font-size:13px;font-weight:600;">Tiến độ lên <span id="nextVipLabel">VIP 2</span></span>
+                    <span id="progressPercentText" class="mono" style="font-size:13px;font-weight:700;">0%</span>
                 </div>
-                <div id="vinBalance" class="text-3xl font-extrabold mono leading-none gold-text">0</div>
-                <div class="text-[11px] mt-1" style="color:var(--muted)">Xu: <span id="xuBalance" class="font-medium mono" style="color:var(--text)">0</span></div>
-            </div>
-
-            <div class="grid grid-cols-2 gap-2.5">
-                <div class="stat-tile p-3">
-                    <p class="text-[10px]" style="color:var(--muted)">VIP hiện tại</p>
-                    <p id="vipCurrentLevel" class="text-base font-bold mt-0.5" style="color:var(--text)">VIP 1</p>
-                    <p class="text-[10px] mt-0.5" style="color:var(--muted)">Đổi: <span id="pointExchangeable" class="mono" style="color:var(--gold-l)">0</span></p>
-                </div>
-                <div class="stat-tile p-3">
-                    <p class="text-[10px]" style="color:var(--muted)">Điểm tích luỹ</p>
-                    <p id="vipTotalPoint" class="text-base font-bold mono mt-0.5" style="color:var(--gold-l)">0</p>
-                    <p class="text-[10px] mt-0.5" style="color:var(--muted)">Mốc tới: <span id="vipNextTarget" class="mono" style="color:var(--text)">0</span></p>
+                <div class="progress-track"><div id="vipProgressBar" class="progress-fill"></div></div>
+                <div class="row-between" style="font-size:12px;color:var(--muted);">
+                    <span>Điểm: <b id="vipTotalPoint" class="mono" style="color:var(--text);">0</b></span>
+                    <span>Cần thêm: <b id="pointsNeeded" class="mono" style="color:var(--text);">0</b></span>
+                    <span>Đổi: <b id="pointExchangeable" class="mono" style="color:var(--text);">0</b></span>
                 </div>
             </div>
 
-            <div class="glass-card p-4 space-y-2.5">
-                <div class="flex items-center justify-between">
-                    <span class="text-[11px] font-semibold" style="color:var(--gold-l)">Tiến độ lên <span id="nextVipLabel" style="color:var(--text)">VIP 2</span></span>
-                    <span id="progressPercentText" class="text-[13px] font-extrabold mono gold-text">0%</span>
+            <div class="card">
+                <div class="row-between" style="margin-bottom:10px;">
+                    <h2 style="margin:0;">Tokens</h2>
+                    <button id="copyAllTokensBtn" class="btn btn-sm btn-outline">Copy tất cả</button>
                 </div>
-                <div class="vip-seekbar-track w-full h-3.5 rounded-full">
-                    <div id="vipProgressBar" class="vip-seekbar-fill h-full rounded-full" style="width:0%"></div>
-                </div>
-                <div class="flex items-center justify-between text-[10px]" style="color:var(--muted)">
-                    <span class="mono">VIP <span id="seekCurrentVip" style="color:var(--gold-l)">1</span> (<span id="currentFloorText">0</span>)</span>
-                    <span class="font-semibold" style="color:var(--text)">Cần <span id="pointsNeeded" class="mono gold-text">0</span> điểm</span>
-                    <span class="mono">VIP <span id="seekNextVip" style="color:var(--gold-l)">2</span> (<span id="nextTargetText">10</span>)</span>
-                </div>
-                <div class="flex items-center justify-between text-[10px]" style="color:var(--muted)">
-                    <span>Mốc: <span id="ranksPreview" class="mono" style="color:var(--gold-l)">0/10/50/100/500/1K/5K/15K/50K</span></span>
-                    <span>Session VIP: <span id="sessionVipFallback" class="mono">0</span></span>
-                </div>
-            </div>
-
-            <div class="glass-card p-4 space-y-3">
-                <div class="flex items-center justify-between">
-                    <span class="text-[12px] font-bold gold-text font-display">VIP TOKENS</span>
-                    <button data-copy-all class="copy-btn">Copy tất cả</button>
-                </div>
-                <div>
-                    <div class="flex items-center justify-between mb-1.5">
-                        <span class="text-[10px] font-semibold" style="color:var(--gold-l)">HDX Token</span>
-                        <button class="copy-btn" data-copy="hdxTokenBox">Copy</button>
+                <div class="field">
+                    <div class="row-between">
+                        <label style="margin:0;">HDX Token</label>
+                        <button class="btn btn-sm btn-outline" data-copy="hdxTokenBox">Copy</button>
                     </div>
-                    <div id="hdxTokenBox" class="token-value mono">---</div>
+                    <div id="hdxTokenBox" class="token-box mono">---</div>
                 </div>
-                <div>
-                    <div class="flex items-center justify-between mb-1.5">
-                        <span class="text-[10px] font-semibold" style="color:var(--gold-l)">Access Token</span>
-                        <button class="copy-btn" data-copy="accessTokenBox">Copy</button>
+                <div class="field">
+                    <div class="row-between">
+                        <label style="margin:0;">Access Token</label>
+                        <button class="btn btn-sm btn-outline" data-copy="accessTokenBox">Copy</button>
                     </div>
-                    <div id="accessTokenBox" class="token-value mono">---</div>
+                    <div id="accessTokenBox" class="token-box mono">---</div>
                 </div>
-                <div>
-                    <div class="flex items-center justify-between mb-1.5">
-                        <span class="text-[10px] font-semibold" style="color:var(--gold-l)">JWT Token</span>
-                        <button class="copy-btn" data-copy="jwtTokenBox">Copy</button>
+                <div class="field" style="margin-bottom:0;">
+                    <div class="row-between">
+                        <label style="margin:0;">JWT Token</label>
+                        <button class="btn btn-sm btn-outline" data-copy="jwtTokenBox">Copy</button>
                     </div>
-                    <div id="jwtTokenBox" class="token-value mono">---</div>
+                    <div id="jwtTokenBox" class="token-box mono">---</div>
                 </div>
             </div>
         </div>
     </section>
 
     <!-- TAB 2: WALLET -->
-    <section id="tab-wallet" class="tab-panel hidden space-y-3">
-
-        <div id="walletMenu" class="glass-card p-5 space-y-3">
-            <div class="flex items-center justify-between border-b pb-3" style="border-color:var(--border)">
+    <section id="tab-wallet" class="tab-panel hidden">
+        <div class="card">
+            <div class="row-between">
                 <div>
-                    <h2 class="text-lg font-extrabold gold-text font-display">Nạp / Rút</h2>
-                    <p class="text-[11px] mt-0.5" style="color:var(--muted)">Quản lý giao dịch LC79</p>
+                    <h2 style="margin:0;">Nạp tiền QR</h2>
+                    <p class="sub" style="margin:0;">Tạo mã QR chuyển khoản tự động</p>
                 </div>
-                <span class="px-3 py-1 rounded-full text-[11px] font-bold mono" style="background:linear-gradient(135deg,#f5d76e,#d4af37); color:#0a0e1a" id="walletBalancePill">0 VIN</span>
+                <span id="walletBalancePill" class="status-badge">0 VIN</span>
             </div>
-            <div class="grid grid-cols-2 gap-2.5">
-                <div class="stat-tile p-3.5 space-y-2.5">
-                    <div class="text-[13px] font-bold gold-text">Nạp QR</div>
-                    <p class="text-[10px]" style="color:var(--muted)">Tạo mã QR nạp tiền</p>
-                    <button onclick="openWalletSubView('cashin')" class="w-full py-2 rounded-lg gold-btn text-[11px] cursor-pointer">Tạo mã QR</button>
+            <div style="margin-top:12px;" class="chips" id="cashinQuickAmounts">
+                <button type="button" class="chip" data-amount="50000">50K</button>
+                <button type="button" class="chip" data-amount="100000">100K</button>
+                <button type="button" class="chip active" data-amount="200000">200K</button>
+                <button type="button" class="chip" data-amount="500000">500K</button>
+                <button type="button" class="chip" data-amount="1000000">1M</button>
+            </div>
+            <div class="field">
+                <label for="cashinAmountInput">Số tiền nạp (VND)</label>
+                <input id="cashinAmountInput" type="number" min="10000" step="10000" value="200000" class="mono">
+            </div>
+            <button id="cashinSubmitBtn" class="btn btn-primary btn-full">Tạo mã QR nạp tiền</button>
+
+            <div id="cashinResultCard" class="hidden" style="margin-top:14px;">
+                <div class="row-between" style="font-size:12px;">
+                    <b>Thông tin chuyển khoản</b>
+                    <span id="cashinCountdownBadge" class="mono status-badge">--:--</span>
                 </div>
-                <div class="stat-tile p-3.5 space-y-2.5">
-                    <div class="text-[13px] font-bold gold-text">Rút</div>
-                    <p class="text-[10px]" style="color:var(--muted)">Chọn ngân hàng &amp; rút</p>
-                    <button onclick="openWalletSubView('withdraw')" class="w-full py-2 rounded-lg ghost-btn text-[11px] cursor-pointer">Tạo lệnh</button>
+                <div class="qr-wrap"><img id="cashinQrImg" src="" alt="QR nạp tiền"></div>
+                <div class="field">
+                    <div class="row-between"><label style="margin:0;">Ngân hàng</label><button class="btn btn-sm btn-outline" data-copy="cashinBankText">Copy</button></div>
+                    <div id="cashinBankText" class="token-box mono">---</div>
+                </div>
+                <div class="field">
+                    <div class="row-between"><label style="margin:0;">Số tài khoản</label><button class="btn btn-sm btn-outline" data-copy="cashinAccountText">Copy</button></div>
+                    <div id="cashinAccountText" class="token-box mono">---</div>
+                </div>
+                <div class="field">
+                    <div class="row-between"><label style="margin:0;">Chủ tài khoản</label><button class="btn btn-sm btn-outline" data-copy="cashinNameText">Copy</button></div>
+                    <div id="cashinNameText" class="token-box mono">---</div>
+                </div>
+                <div class="field">
+                    <div class="row-between"><label style="margin:0;">Nội dung CK</label><button class="btn btn-sm btn-outline" data-copy="cashinMemoText">Copy</button></div>
+                    <div id="cashinMemoText" class="token-box mono">---</div>
+                </div>
+                <div class="field">
+                    <label>Số tiền</label>
+                    <div id="cashinAmountText" class="token-box mono" style="font-weight:700;color:var(--success);">0 VND</div>
+                </div>
+                <div class="grid-2">
+                    <button id="cashinOpenUrlBtn" type="button" class="btn btn-primary btn-full">Mở link QR</button>
+                    <button id="cashinResetBtn" type="button" class="btn btn-outline btn-full">Tạo lại</button>
                 </div>
             </div>
         </div>
 
-        <div id="wallet-subview-cashin" class="hidden space-y-3">
-            <button onclick="closeWalletSubView()" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg ghost-btn text-[11px] cursor-pointer">← Quay lại</button>
-            <div class="glass-card p-5 space-y-3">
-                <div class="flex items-center justify-between border-b pb-3" style="border-color:var(--border)">
-                    <div>
-                        <h2 class="text-lg font-extrabold gold-text font-display">Nạp Tiền</h2>
-                        <p class="text-[11px] mt-0.5" style="color:var(--muted)">QR chuyển khoản tự động</p>
-                    </div>
-                    <span class="px-2.5 py-1 rounded-lg text-[10px] font-bold" style="background:rgba(16,185,129,0.12); color:#059669; border:1px solid rgba(16,185,129,0.3)">CASH-IN</span>
-                </div>
-
-                <div class="space-y-2">
-                    <label class="block text-[11px] font-semibold" style="color:var(--gold-l)">Chọn nhanh mệnh giá</label>
-                    <div class="flex flex-wrap gap-2" id="cashinQuickAmounts">
-                        <button type="button" class="amount-chip" data-amount="50000">50K</button>
-                        <button type="button" class="amount-chip" data-amount="100000">100K</button>
-                        <button type="button" class="amount-chip active" data-amount="200000">200K</button>
-                        <button type="button" class="amount-chip" data-amount="500000">500K</button>
-                        <button type="button" class="amount-chip" data-amount="1000000">1M</button>
-                    </div>
-                </div>
-
+        <div class="card">
+            <div class="row-between" style="margin-bottom:10px;">
                 <div>
-                    <label for="cashinAmountInput" class="block text-[11px] font-semibold mb-1" style="color:var(--gold-l)">Số tiền nạp (VND)</label>
-                    <input id="cashinAmountInput" type="number" min="10000" step="10000" value="200000" class="input-dark mono font-bold text-[15px]">
+                    <h2 style="margin:0;">Rút tiền</h2>
+                    <p class="sub" style="margin:0;">Chọn ví đã liên kết hoặc ngân hàng</p>
                 </div>
-
-                <button id="cashinSubmitBtn" class="w-full py-3 rounded-xl gold-btn text-[13px] flex items-center justify-center gap-2 cursor-pointer">
-                    <span id="cashinBtnText">TẠO MÃ QR NẠP TIỀN</span>
-                    <svg id="cashinSpinner" class="hidden w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24">
-                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path>
-                    </svg>
-                </button>
-
-                <div id="cashinResultCard" class="hidden space-y-3 pt-2">
-                    <div class="border-t pt-3 flex items-center justify-between" style="border-color:var(--border)">
-                        <span class="text-[11px] font-bold gold-text">Thông tin chuyển khoản</span>
-                        <span id="cashinCountdownBadge" class="px-2 py-0.5 rounded-full text-[10px] font-bold mono" style="background:rgba(212,175,55,0.12); color:var(--gold-l); border:1px solid var(--border)">--:--</span>
-                    </div>
-                    <div class="qr-box"><img id="cashinQrImg" src="" alt="QR"></div>
-                    <div class="space-y-2">
-                        <div class="stat-tile p-3">
-                            <div class="flex items-center justify-between">
-                                <span class="text-[10px]" style="color:var(--muted)">Ngân hàng (type)</span>
-                                <button class="copy-btn" data-copy="cashinBankText">Copy</button>
-                            </div>
-                            <div id="cashinBankText" class="text-[14px] font-bold mono gold-text">---</div>
-                        </div>
-                        <div class="stat-tile p-3">
-                            <div class="flex items-center justify-between">
-                                <span class="text-[10px]" style="color:var(--muted)">Số tài khoản</span>
-                                <button class="copy-btn" data-copy="cashinAccountText">Copy</button>
-                            </div>
-                            <div id="cashinAccountText" class="text-[14px] font-bold mono" style="color:var(--text)">---</div>
-                        </div>
-                        <div class="stat-tile p-3">
-                            <div class="flex items-center justify-between">
-                                <span class="text-[10px]" style="color:var(--muted)">Tên chủ tài khoản</span>
-                                <button class="copy-btn" data-copy="cashinNameText">Copy</button>
-                            </div>
-                            <div id="cashinNameText" class="text-[13px] font-bold mono" style="color:var(--text)">---</div>
-                        </div>
-                        <div class="stat-tile p-3">
-                            <div class="flex items-center justify-between">
-                                <span class="text-[10px]" style="color:var(--muted)">Nội dung CK (msg)</span>
-                                <button class="copy-btn" data-copy="cashinMemoText">Copy</button>
-                            </div>
-                            <div id="cashinMemoText" class="text-[15px] font-extrabold mono tracking-widest gold-text">---</div>
-                        </div>
-                        <div class="stat-tile p-3">
-                            <span class="text-[10px]" style="color:var(--muted)">Số tiền nạp</span>
-                            <div id="cashinAmountText" class="text-[16px] font-extrabold mono text-emerald-600">0 VND</div>
-                        </div>
-                    </div>
-                    <div class="grid grid-cols-2 gap-2">
-                        <button id="cashinOpenUrlBtn" type="button" class="w-full py-2.5 rounded-xl gold-btn text-[11px] cursor-pointer">MỞ LINK QR</button>
-                        <button id="cashinRefreshBtn" type="button" class="w-full py-2.5 rounded-xl ghost-btn text-[11px] cursor-pointer">TẠO LẠI</button>
-                    </div>
+                <button id="reloadBanksBtn" class="btn btn-sm btn-outline">Tải DS bank</button>
+            </div>
+            <div id="linkedWalletsBox" style="margin-bottom:12px;"></div>
+            <div class="field">
+                <label for="withdrawBankSelect">Ngân hàng</label>
+                <select id="withdrawBankSelect"><option value="">-- Chọn ngân hàng --</option></select>
+            </div>
+            <div class="grid-2">
+                <div class="field">
+                    <label for="withdrawTypeInput">Mã ngân hàng (type)</label>
+                    <input id="withdrawTypeInput" type="text" placeholder="MBB" readonly class="mono">
+                </div>
+                <div class="field">
+                    <label for="withdrawNumberInput">Số tài khoản</label>
+                    <input id="withdrawNumberInput" type="text" placeholder="Nhập số TK" class="mono">
                 </div>
             </div>
-        </div>
-
-        <div id="wallet-subview-withdraw" class="hidden space-y-3">
-            <button onclick="closeWalletSubView()" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg ghost-btn text-[11px] cursor-pointer">← Quay lại</button>
-            <div class="glass-card p-5 space-y-3">
-                <div class="flex items-center justify-between border-b pb-3" style="border-color:var(--border)">
-                    <div>
-                        <h2 class="text-lg font-extrabold gold-text font-display">Rút Tiền</h2>
-                        <p class="text-[11px] mt-0.5" style="color:var(--muted)">Chọn ngân hàng &amp; ví liên kết</p>
-                    </div>
-                    <button onclick="loadBanksAndWallets()" class="px-2.5 py-1 rounded-lg ghost-btn text-[10px] cursor-pointer">↻ Tải lại</button>
-                </div>
-
-                <div class="space-y-2">
-                    <div class="text-[11px] font-bold" style="color:var(--gold-l)">Ví đã liên kết</div>
-                    <div id="linkedWalletsBox" class="space-y-2"><div class="text-[11px]" style="color:var(--muted)">Chưa tải...</div></div>
-                </div>
-
-                <div class="space-y-1.5">
-                    <label for="withdrawBankSelect" class="block text-[11px] font-semibold" style="color:var(--gold-l)">Danh sách ngân hàng</label>
-                    <select id="withdrawBankSelect" class="input-dark">
-                        <option value="">Đang tải...</option>
-                    </select>
-                </div>
-
-                <div class="grid grid-cols-1 gap-2.5">
-                    <div>
-                        <label class="block text-[11px] font-semibold mb-1" style="color:var(--gold-l)">Mã ngân hàng (type)</label>
-                        <input id="withdrawTypeInput" type="text" placeholder="VD: MBB" readonly class="input-dark mono uppercase" style="background:#f1f5f9">
-                    </div>
-                    <div>
-                        <label class="block text-[11px] font-semibold mb-1" style="color:var(--gold-l)">Số tài khoản</label>
-                        <input id="withdrawNumberInput" type="text" placeholder="101072011" class="input-dark mono">
-                    </div>
-                    <div>
-                        <label class="block text-[11px] font-semibold mb-1" style="color:var(--gold-l)">Tên chủ tài khoản</label>
-                        <input id="withdrawNameInput" type="text" placeholder="NGUYEN VAN GIA HUY" class="input-dark mono uppercase">
-                    </div>
-                    <div>
-                        <label class="block text-[11px] font-semibold mb-1" style="color:var(--gold-l)">Số tiền rút (VND)</label>
-                        <input id="withdrawAmountInput" type="number" min="1000" step="1000" placeholder="200000" class="input-dark mono">
-                    </div>
-                    <div>
-                        <label class="block text-[11px] font-semibold mb-1" style="color:var(--gold-l)">OTP (nếu có)</label>
-                        <input id="withdrawOtpInput" type="text" placeholder="" class="input-dark mono">
-                    </div>
-                </div>
-
-                <button id="withdrawSubmitBtn" class="w-full py-3 rounded-xl gold-btn text-[13px] flex items-center justify-center gap-2 cursor-pointer">
-                    <span id="withdrawBtnText">XÁC NHẬN RÚT TIỀN</span>
-                    <svg id="withdrawSpinner" class="hidden w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24">
-                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path>
-                    </svg>
-                </button>
+            <div class="field">
+                <label for="withdrawNameInput">Tên chủ tài khoản</label>
+                <input id="withdrawNameInput" type="text" placeholder="NGUYEN VAN A" class="mono">
             </div>
+            <div class="grid-2">
+                <div class="field">
+                    <label for="withdrawAmountInput">Số tiền rút (VND)</label>
+                    <input id="withdrawAmountInput" type="number" min="1000" step="1000" placeholder="200000" class="mono">
+                </div>
+                <div class="field">
+                    <label for="withdrawOtpInput">OTP (nếu có)</label>
+                    <input id="withdrawOtpInput" type="text" placeholder="" class="mono">
+                </div>
+            </div>
+            <button id="withdrawSubmitBtn" class="btn btn-primary btn-full">Xác nhận rút tiền</button>
         </div>
     </section>
 
-    <!-- TAB 3: PROMO -->
-    <section id="tab-promo" class="tab-panel hidden space-y-3">
-        <div class="glass-card p-5 space-y-3">
-            <div class="border-b pb-3" style="border-color:var(--border)">
-                <h2 class="text-lg font-extrabold gold-text font-display">Khuyến Mãi VIP</h2>
-                <p class="text-[11px] mt-0.5" style="color:var(--muted)">Ưu đãi &amp; đặc quyền LC79</p>
+    <!-- TAB 3: GIFTCODE -->
+    <section id="tab-giftcode" class="tab-panel hidden">
+        <div class="card">
+            <h2>Nhập Giftcode LC79</h2>
+            <p class="sub">Nhập mã chữ/số không dấu (ví dụ: PUNICMCOG).</p>
+            <div class="field">
+                <label for="giftcodeInput">Mã quà tặng</label>
+                <input id="giftcodeInput" type="text" placeholder="PUNICMCOG" class="mono" style="text-transform:uppercase;">
             </div>
-            <div class="stat-tile p-4 flex items-center justify-between gap-2">
-                <div>
-                    <div class="text-[13px] font-bold" style="color:var(--text)">Thưởng thăng hạng VIP</div>
-                    <p class="text-[10px] mt-0.5" style="color:var(--muted)">Tích VIP Point mở khóa mốc thưởng</p>
-                </div>
-                <span class="px-2.5 py-1 rounded-lg text-[10px] font-bold shrink-0" style="background:linear-gradient(135deg,#f5d76e,#d4af37); color:#0a0e1a">VIP</span>
-            </div>
-            <div class="stat-tile p-4 flex items-center justify-between gap-2">
-                <div>
-                    <div class="text-[13px] font-bold" style="color:var(--text)">Quy đổi điểm VIP</div>
-                    <p class="text-[10px] mt-0.5" style="color:var(--muted)">Quy đổi theo tỷ lệ từng cấp</p>
-                </div>
-                <span class="px-2.5 py-1 rounded-lg text-[10px] font-bold shrink-0 ghost-btn">Ưu đãi</span>
-            </div>
-            <div class="stat-tile p-4 flex items-center justify-between gap-2">
-                <div>
-                    <div class="text-[13px] font-bold" style="color:var(--text)">Hoàn trả cược</div>
-                    <p class="text-[10px] mt-0.5" style="color:var(--muted)">Tỷ lệ hoàn trả theo cấp VIP</p>
-                </div>
-                <span class="px-2.5 py-1 rounded-lg text-[10px] font-bold shrink-0 ghost-btn">Cashback</span>
-            </div>
-            <div class="stat-tile p-4 flex items-center justify-between gap-2">
-                <div>
-                    <div class="text-[13px] font-bold" style="color:var(--text)">Quà tặng sinh nhật</div>
-                    <p class="text-[10px] mt-0.5" style="color:var(--muted)">Ưu đãi đặc biệt theo hạng</p>
-                </div>
-                <span class="px-2.5 py-1 rounded-lg text-[10px] font-bold shrink-0 ghost-btn">🎁</span>
-            </div>
+            <button id="redeemCodeBtn" class="btn btn-primary btn-full">Nhập code</button>
+            <div id="giftcodeMsg" class="alert hidden"></div>
         </div>
     </section>
 
-    <!-- TAB 4: SERVICES -->
-    <section id="tab-services" class="tab-panel hidden space-y-3">
-
-        <div id="servicesMenu" class="glass-card p-4 space-y-2.5">
-            <div class="border-b pb-3" style="border-color:var(--border)">
-                <h2 class="text-lg font-extrabold gold-text font-display">Dịch Vụ VIP</h2>
-                <p class="text-[11px] mt-0.5" style="color:var(--muted)">Chọn mục để mở trang chức năng</p>
-            </div>
-
-            <div class="space-y-2">
-                <button onclick="openServiceSubView('giftcode')" class="service-row w-full text-left">
-                    <div class="flex items-center gap-3">
-                        <div class="w-9 h-9 rounded-xl flex items-center justify-center font-extrabold text-[10px]" style="background:linear-gradient(135deg,#f5d76e,#d4af37); color:#0a0e1a">CODE</div>
-                        <div>
-                            <div class="text-[13px] font-bold" style="color:var(--text)">Nhập Code LC79</div>
-                            <div class="text-[10px]" style="color:var(--muted)">Nhập mã quà tặng dạng chữ</div>
-                        </div>
-                    </div>
-                    <span class="text-sm" style="color:var(--gold)">›</span>
-                </button>
-
-                <button onclick="openCashInFromService()" class="service-row w-full text-left">
-                    <div class="flex items-center gap-3">
-                        <div class="w-9 h-9 rounded-xl flex items-center justify-center font-extrabold text-xs" style="background:linear-gradient(135deg,#10b981,#059669); color:white">NẠP</div>
-                        <div>
-                            <div class="text-[13px] font-bold" style="color:var(--text)">Nạp Tiền QR Ngân Hàng</div>
-                            <div class="text-[10px]" style="color:var(--muted)">Tạo mã QR nạp tiền tự động</div>
-                        </div>
-                    </div>
-                    <span class="text-sm" style="color:var(--gold)">›</span>
-                </button>
-
-                <button onclick="openServiceSubView('withdraw')" class="service-row w-full text-left">
-                    <div class="flex items-center gap-3">
-                        <div class="w-9 h-9 rounded-xl flex items-center justify-center font-extrabold text-xs" style="background:linear-gradient(135deg,#3b82f6,#1d4ed8); color:white">BANK</div>
-                        <div>
-                            <div class="text-[13px] font-bold" style="color:var(--text)">Rút Tiền Ngân Hàng</div>
-                            <div class="text-[10px]" style="color:var(--muted)">Ví liên kết &amp; danh sách ngân hàng</div>
-                        </div>
-                    </div>
-                    <span class="text-sm" style="color:var(--gold)">›</span>
-                </button>
-
-                <button id="refreshVipBtn" class="service-row w-full text-left">
-                    <div class="flex items-center gap-3">
-                        <div class="w-9 h-9 rounded-xl flex items-center justify-center font-extrabold text-xs" style="background:linear-gradient(135deg,#f5d76e,#d4af37); color:#0a0e1a">VIP</div>
-                        <div>
-                            <div class="text-[13px] font-bold" style="color:var(--text)">Đồng Bộ VIP Point</div>
-                            <div class="text-[10px]" style="color:var(--muted)">Cập nhật điểm VIP mới nhất</div>
-                        </div>
-                    </div>
-                    <span class="text-sm" style="color:var(--gold)">↻</span>
-                </button>
-
-                <button onclick="openSupportAlert()" class="service-row w-full text-left">
-                    <div class="flex items-center gap-3">
-                        <div class="w-9 h-9 rounded-xl flex items-center justify-center font-extrabold text-[10px]" style="background:linear-gradient(135deg,#64748b,#334155); color:white">24/7</div>
-                        <div>
-                            <div class="text-[13px] font-bold" style="color:var(--text)">Hỗ Trợ Kỹ Thuật</div>
-                            <div class="text-[10px]" style="color:var(--muted)">Liên hệ quản trị viên</div>
-                        </div>
-                    </div>
-                    <span class="text-sm" style="color:var(--gold)">›</span>
-                </button>
-            </div>
-        </div>
-
-        <!-- SUBVIEW: GIFTCODE -->
-        <div id="subview-giftcode" class="hidden space-y-3">
-            <button onclick="closeServiceSubView()" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg ghost-btn text-[11px] cursor-pointer">← Quay lại Dịch Vụ</button>
-            <div class="glass-card p-5 space-y-3">
-                <div class="flex items-center justify-between border-b pb-3" style="border-color:var(--border)">
-                    <div>
-                        <h2 class="text-lg font-extrabold gold-text font-display">Nhập Code LC79</h2>
-                        <p class="text-[11px] mt-0.5" style="color:var(--muted)">Mã chữ (VD: PUNICMCOG)</p>
-                    </div>
-                    <span class="px-2.5 py-1 rounded-lg text-[10px] font-bold" style="background:linear-gradient(135deg,#f5d76e,#d4af37); color:#0a0e1a">GIFTCODE</span>
-                </div>
-                <div class="space-y-2.5">
-                    <label for="giftcodeInput" class="block text-[11px] font-semibold" style="color:var(--gold-l)">Mã quà tặng</label>
-                    <input id="giftcodeInput" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="PUNICMCOG" class="input-dark mono tracking-widest uppercase text-center text-[15px] font-bold">
-                    <button id="redeemCodeBtn" class="w-full py-3 rounded-xl gold-btn text-[13px] flex items-center justify-center gap-2 cursor-pointer">
-                        <span id="redeemBtnText">NHẬP CODE NGAY</span>
-                        <svg id="redeemSpinner" class="hidden w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24">
-                            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-                            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path>
-                        </svg>
-                    </button>
-                </div>
-                <div class="stat-tile p-3 text-[10px] leading-relaxed" style="color:var(--muted)">
-                    Nhập mã dạng chữ/số không dấu. Mã sai hoặc hết hạn sẽ báo từ LC79.
-                </div>
-            </div>
-        </div>
-
-        <!-- SUBVIEW: WITHDRAW -->
-        <div id="subview-withdraw" class="hidden space-y-3">
-            <button onclick="closeServiceSubView()" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg ghost-btn text-[11px] cursor-pointer">← Quay lại Dịch Vụ</button>
-            <div class="glass-card p-5 space-y-3">
-                <div class="flex items-center justify-between border-b pb-3" style="border-color:var(--border)">
-                    <div>
-                        <h2 class="text-lg font-extrabold gold-text font-display">Rút Tiền</h2>
-                        <p class="text-[11px] mt-0.5" style="color:var(--muted)">Ví liên kết &amp; danh sách ngân hàng</p>
-                    </div>
-                    <button onclick="loadBanksAndWallets()" class="px-2.5 py-1 rounded-lg ghost-btn text-[10px] cursor-pointer">↻ Tải lại</button>
-                </div>
-
-                <div class="space-y-2">
-                    <div class="text-[11px] font-bold" style="color:var(--gold-l)">Ví đã liên kết</div>
-                    <div id="linkedWalletsBoxService" class="space-y-2"><div class="text-[11px]" style="color:var(--muted)">Chưa tải...</div></div>
-                </div>
-
-                <div class="space-y-1.5">
-                    <label for="withdrawBankSelectService" class="block text-[11px] font-semibold" style="color:var(--gold-l)">Danh sách ngân hàng</label>
-                    <select id="withdrawBankSelectService" class="input-dark"><option value="">Đang tải...</option></select>
-                </div>
-
-                <div class="grid grid-cols-1 gap-2.5">
-                    <div>
-                        <label class="block text-[11px] font-semibold mb-1" style="color:var(--gold-l)">Mã ngân hàng (type)</label>
-                        <input id="withdrawTypeInputService" type="text" placeholder="VD: MBB" readonly class="input-dark mono uppercase" style="background:#f1f5f9">
-                    </div>
-                    <div>
-                        <label class="block text-[11px] font-semibold mb-1" style="color:var(--gold-l)">Số tài khoản</label>
-                        <input id="withdrawNumberInputService" type="text" placeholder="101072011" class="input-dark mono">
-                    </div>
-                    <div>
-                        <label class="block text-[11px] font-semibold mb-1" style="color:var(--gold-l)">Tên chủ tài khoản</label>
-                        <input id="withdrawNameInputService" type="text" placeholder="NGUYEN VAN GIA HUY" class="input-dark mono uppercase">
-                    </div>
-                    <div>
-                        <label class="block text-[11px] font-semibold mb-1" style="color:var(--gold-l)">Số tiền rút (VND)</label>
-                        <input id="withdrawAmountInputService" type="number" min="1000" step="1000" placeholder="200000" class="input-dark mono">
-                    </div>
-                    <div>
-                        <label class="block text-[11px] font-semibold mb-1" style="color:var(--gold-l)">OTP (nếu có)</label>
-                        <input id="withdrawOtpInputService" type="text" placeholder="" class="input-dark mono">
-                    </div>
-                </div>
-
-                <button id="withdrawSubmitBtnService" class="w-full py-3 rounded-xl gold-btn text-[13px] flex items-center justify-center gap-2 cursor-pointer">
-                    <span id="withdrawBtnTextService">XÁC NHẬN RÚT TIỀN</span>
-                    <svg id="withdrawSpinnerService" class="hidden w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24">
-                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path>
-                    </svg>
-                </button>
-            </div>
+    <!-- TAB 4: API DOCS -->
+    <section id="tab-docs" class="tab-panel hidden">
+        <div class="card">
+            <h2>Tài liệu API v2.1</h2>
+            <p class="sub">Base URL: <code id="baseOriginCode" class="mono">---</code></p>
+            <div id="docsList"></div>
         </div>
     </section>
-
-    <!-- TAB 5: DOCS -->
-    <section id="tab-docs" class="tab-panel hidden space-y-3">
-        <div class="glass-card p-5 space-y-4">
-            <div class="border-b pb-3" style="border-color:var(--border)">
-                <span class="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-semibold mb-1.5" style="background:rgba(212,175,55,0.10); border:1px solid var(--border); color:var(--gold-l)">HUYDAIXUVN API V2.1</span>
-                <h2 class="text-lg font-extrabold gold-text font-display">Tài Liệu API LC79</h2>
-                <p class="text-[11px] mt-0.5" style="color:var(--muted)">Base URL: <code id="baseOriginCode" class="mono" style="color:var(--gold-l)">https://...</code></p>
-            </div>
-
-            <div class="stat-tile p-3 space-y-2">
-                <div class="flex items-center justify-between">
-                    <span class="text-[12px] font-bold" style="color:var(--text)">1. Login API</span>
-                    <span class="px-1.5 py-0.5 rounded text-[9px] font-bold mono" style="background:rgba(16,185,129,0.15); color:#059669">GET</span>
-                </div>
-                <div class="relative">
-                    <div id="docUrlLogin" class="token-value mono text-[10px] pr-16">https://.../api/huydaixuvn/lc79/login?token=hdx-{token}</div>
-                    <button class="copy-btn absolute top-2 right-2" data-copy="docUrlLogin">Copy</button>
-                </div>
-            </div>
-
-            <div class="stat-tile p-3 space-y-2">
-                <div class="flex items-center justify-between">
-                    <span class="text-[12px] font-bold" style="color:var(--text)">2. JWT &amp; Access Token</span>
-                    <span class="px-1.5 py-0.5 rounded text-[9px] font-bold mono" style="background:rgba(16,185,129,0.15); color:#059669">GET</span>
-                </div>
-                <div class="relative">
-                    <div id="docUrlJwt" class="token-value mono text-[10px] pr-16">https://.../api/huydaixuvn/lc79/jwt?token=hdx-{token}</div>
-                    <button class="copy-btn absolute top-2 right-2" data-copy="docUrlJwt">Copy</button>
-                </div>
-            </div>
-
-            <div class="stat-tile p-3 space-y-2">
-                <div class="flex items-center justify-between">
-                    <span class="text-[12px] font-bold" style="color:var(--text)">3. VIP Point</span>
-                    <span class="px-1.5 py-0.5 rounded text-[9px] font-bold mono" style="background:rgba(16,185,129,0.15); color:#059669">GET</span>
-                </div>
-                <div class="relative">
-                    <div id="docUrlVip" class="token-value mono text-[10px] pr-16">https://.../api/huydaixuvn/lc79/vippoint?token=hdx-{token}</div>
-                    <button class="copy-btn absolute top-2 right-2" data-copy="docUrlVip">Copy</button>
-                </div>
-            </div>
-
-            <div class="stat-tile p-3 space-y-2">
-                <div class="flex items-center justify-between">
-                    <span class="text-[12px] font-bold" style="color:var(--text)">4. Nhập Code</span>
-                    <span class="px-1.5 py-0.5 rounded text-[9px] font-bold mono" style="background:rgba(16,185,129,0.15); color:#059669">GET</span>
-                </div>
-                <div class="relative">
-                    <div id="docUrlGiftcode" class="token-value mono text-[10px] pr-16">https://.../api/huydaixuvn/lc79/giftcode?token=hdx-{token}&code=PUNICMCOG</div>
-                    <button class="copy-btn absolute top-2 right-2" data-copy="docUrlGiftcode">Copy</button>
-                </div>
-            </div>
-
-            <div class="stat-tile p-3 space-y-2">
-                <div class="flex items-center justify-between">
-                    <span class="text-[12px] font-bold" style="color:var(--text)">5. Nạp QR (Cash-in)</span>
-                    <span class="px-1.5 py-0.5 rounded text-[9px] font-bold mono" style="background:rgba(59,130,246,0.15); color:#2563eb">GET/POST</span>
-                </div>
-                <div class="relative">
-                    <div id="docUrlCashin" class="token-value mono text-[10px] pr-16">https://.../api/huydaixuvn/lc79/cashin?token=hdx-{token}&amount=200000</div>
-                    <button class="copy-btn absolute top-2 right-2" data-copy="docUrlCashin">Copy</button>
-                </div>
-            </div>
-
-            <div class="stat-tile p-3 space-y-2">
-                <div class="flex items-center justify-between">
-                    <span class="text-[12px] font-bold" style="color:var(--text)">6. List Bank</span>
-                    <span class="px-1.5 py-0.5 rounded text-[9px] font-bold mono" style="background:rgba(16,185,129,0.15); color:#059669">GET</span>
-                </div>
-                <div class="relative">
-                    <div id="docUrlBanks" class="token-value mono text-[10px] pr-16">https://.../api/huydaixuvn/lc79/banks?token=hdx-{token}</div>
-                    <button class="copy-btn absolute top-2 right-2" data-copy="docUrlBanks">Copy</button>
-                </div>
-            </div>
-
-            <div class="stat-tile p-3 space-y-2">
-                <div class="flex items-center justify-between">
-                    <span class="text-[12px] font-bold" style="color:var(--text)">7. Ví liên kết</span>
-                    <span class="px-1.5 py-0.5 rounded text-[9px] font-bold mono" style="background:rgba(16,185,129,0.15); color:#059669">GET</span>
-                </div>
-                <div class="relative">
-                    <div id="docUrlWallets" class="token-value mono text-[10px] pr-16">https://.../api/huydaixuvn/lc79/wallets?token=hdx-{token}</div>
-                    <button class="copy-btn absolute top-2 right-2" data-copy="docUrlWallets">Copy</button>
-                </div>
-            </div>
-
-            <div class="stat-tile p-3 space-y-2">
-                <div class="flex items-center justify-between">
-                    <span class="text-[12px] font-bold" style="color:var(--text)">8. Rút tiền</span>
-                    <span class="px-1.5 py-0.5 rounded text-[9px] font-bold mono" style="background:rgba(59,130,246,0.15); color:#2563eb">POST/GET</span>
-                </div>
-                <div class="relative">
-                    <div id="docUrlWithdraw" class="token-value mono text-[10px] pr-16">https://.../api/huydaixuvn/lc79/withdraw?token=hdx-{token}&type=MBB&number=...&name=...&amount=200000&otp=</div>
-                    <button class="copy-btn absolute top-2 right-2" data-copy="docUrlWithdraw">Copy</button>
-                </div>
-            </div>
-
-            <div class="stat-tile p-3 space-y-2">
-                <div class="text-[11px] font-bold" style="color:var(--gold-l)">Ví dụ curl nhanh</div>
-                <div class="token-value mono text-[10px]">
-curl "http://127.0.0.1:5000/api/huydaixuvn/lc79/login?token=hdx-{token}"
-curl "http://127.0.0.1:5000/api/huydaixuvn/lc79/vippoint?token=hdx-{token}"
-                </div>
-            </div>
-        </div>
-    </section>
-
 </main>
 
-<!-- Bottom Nav -->
-<nav class="fixed bottom-0 left-0 right-0 z-30 border-t bg-white/95" style="backdrop-filter:blur(20px); border-color:var(--border); box-shadow:0 -2px 12px -6px rgba(212,175,55,0.15)">
-    <div class="max-w-3xl mx-auto grid grid-cols-5 px-2" style="height:64px">
-        <button data-tab="home" class="nav-btn active flex flex-col items-center justify-center gap-0.5 cursor-pointer">
-            <span class="nav-icon-wrap">
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M3 12l9-9 9 9M5 10v10a1 1 0 001 1h4v-6h4v6h4a1 1 0 001-1V10"/>
-                </svg>
-            </span>
-            <span class="text-[9px] font-semibold">Home</span>
-        </button>
-        <button data-tab="wallet" class="nav-btn flex flex-col items-center justify-center gap-0.5 cursor-pointer">
-            <span class="nav-icon-wrap">
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M3 7a2 2 0 012-2h14a2 2 0 012 2v10a2 2 0 01-2 2H5a2 2 0 01-2-2V7zm12 5h3"/>
-                </svg>
-            </span>
-            <span class="text-[9px] font-semibold">Nạp/Rút</span>
-        </button>
-        <button data-tab="promo" class="nav-btn flex flex-col items-center justify-center gap-0.5 cursor-pointer">
-            <span class="nav-icon-wrap">
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 2l3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1z"/>
-                </svg>
-            </span>
-            <span class="text-[9px] font-semibold">Ưu đãi</span>
-        </button>
-        <button data-tab="services" class="nav-btn flex flex-col items-center justify-center gap-0.5 cursor-pointer">
-            <span class="nav-icon-wrap">
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/>
-                </svg>
-            </span>
-            <span class="text-[9px] font-semibold">Dịch vụ</span>
-        </button>
-        <button data-tab="docs" class="nav-btn flex flex-col items-center justify-center gap-0.5 cursor-pointer">
-            <span class="nav-icon-wrap">
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6M9 16h6M9 8h6M5 4h14a1 1 0 011 1v14a1 1 0 01-1 1H5a1 1 0 01-1-1V5a1 1 0 011-1z"/>
-                </svg>
-            </span>
-            <span class="text-[9px] font-semibold">API</span>
-        </button>
-    </div>
-</nav>
+<div id="toast"></div>
 
 <script>
-/* =========================================================
-   STATE
-   ========================================================= */
 const S = {
     hdxToken: null,
     account: null,
     vip: null,
     tokens: null,
-    banks: [],
-    wallets: [],
     cashinCountdown: null,
 };
-
 const LS_KEY = 'hdx_session_v2';
 
-/* =========================================================
-   HELPERS
-   ========================================================= */
-async function api(path, { method = 'GET', params = {}, body = null } = {}) {
-    const url = new URL(path, window.location.origin);
-    if (S.hdxToken && !params.token) params.token = S.hdxToken;
-    Object.entries(params).forEach(([k, v]) => {
-        if (v !== undefined && v !== null && v !== '') url.searchParams.set(k, String(v));
-    });
-    const opts = { method, headers: { 'Content-Type': 'application/json' } };
-    if (body) opts.body = JSON.stringify(body);
-    const res = await fetch(url.toString(), opts);
-    let data = null;
-    try { data = await res.json(); } catch (e) {}
-    return { ok: res.ok, status: res.status, data };
-}
+const $ = id => document.getElementById(id);
+const show = id => $(id)?.classList.remove('hidden');
+const hide = id => $(id)?.classList.add('hidden');
+const txt = (id, v) => { const el = $(id); if (el) el.textContent = v; };
+const fmtNum = n => (n == null || isNaN(Number(n))) ? '0' : Number(n).toLocaleString('vi-VN');
 
-function fmtNum(n) {
-    if (n === null || n === undefined || isNaN(Number(n))) return '0';
-    return Number(n).toLocaleString('vi-VN');
-}
-
-function fmtRanks(r) {
-    if (!Array.isArray(r)) return '---';
-    return r.map(v => v >= 1000 ? (v/1000) + 'K' : String(v)).join('/');
-}
-
-function toast(title, icon = 'success', timer = 1800) {
-    Swal.fire({ title, icon, timer, showConfirmButton: false, timerProgressBar: true });
+function toast(msg, type = '') {
+    const el = $('toast');
+    el.textContent = msg;
+    el.className = 'show ' + type;
+    clearTimeout(toast._t);
+    toast._t = setTimeout(() => { el.className = ''; }, 2400);
 }
 
 async function copyText(text) {
@@ -929,132 +515,111 @@ async function copyText(text) {
         }
         const ta = document.createElement('textarea');
         ta.value = text;
-        ta.style.position = 'fixed'; ta.style.left = '-9999px';
+        ta.style.position = 'fixed';
+        ta.style.left = '-9999px';
         document.body.appendChild(ta);
         ta.select();
         const ok = document.execCommand('copy');
         document.body.removeChild(ta);
         return ok;
-    } catch (e) { return false; }
+    } catch { return false; }
 }
 
-function $(id) { return document.getElementById(id); }
-function show(id) { const el = $(id); if (el) el.classList.remove('hidden'); }
-function hide(id) { const el = $(id); if (el) el.classList.add('hidden'); }
-function txt(id, v) { const el = $(id); if (el) el.textContent = v; }
+async function api(path, { method = 'GET', params = {}, body = null } = {}) {
+    if (window.location.protocol === 'file:') {
+        throw new Error('Hãy chạy "python3 main.py" và mở http://127.0.0.1:5000 thay vì mở file HTML trực tiếp.');
+    }
+    const url = new URL(path, window.location.origin);
+    if (S.hdxToken && !params.token) params.token = S.hdxToken;
+    Object.entries(params).forEach(([k, v]) => {
+        if (v !== undefined && v !== null && v !== '') url.searchParams.set(k, String(v));
+    });
+    const opts = { method, headers: { 'Content-Type': 'application/json' } };
+    if (body) opts.body = JSON.stringify(body);
+    const res = await fetch(url.toString(), opts);
+    let data = null;
+    try { data = await res.json(); } catch {}
+    return { ok: res.ok, status: res.status, data };
+}
 
-/* =========================================================
-   TABS
-   ========================================================= */
 function showTab(name) {
     document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
     show('tab-' + name);
-    document.querySelectorAll('.nav-btn').forEach(b => {
-        b.classList.toggle('active', b.dataset.tab === name);
-    });
-    if (name !== 'services') closeServiceSubView();
-    if (name !== 'wallet') closeWalletSubView();
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === name));
+    if (name === 'wallet' && S.hdxToken) loadBanksAndWallets();
+    if (name === 'docs') updateDocUrls();
 }
+document.querySelectorAll('.tab-btn').forEach(b => b.addEventListener('click', () => showTab(b.dataset.tab)));
 
-document.querySelectorAll('.nav-btn').forEach(btn => {
-    btn.addEventListener('click', () => showTab(btn.dataset.tab));
+document.addEventListener('click', async e => {
+    const btn = e.target.closest('[data-copy]');
+    if (!btn) return;
+    const src = $(btn.dataset.copy);
+    if (!src) return;
+    if (await copyText(src.textContent.trim())) toast('Đã copy', 'success');
 });
 
-/* =========================================================
-   COPY BUTTONS
-   ========================================================= */
-document.addEventListener('click', async (e) => {
-    const t = e.target.closest('[data-copy]');
-    if (t) {
-        const srcId = t.dataset.copy;
-        const src = $(srcId);
-        if (!src) return;
-        const ok = await copyText(src.textContent.trim());
-        if (ok) {
-            const old = t.textContent;
-            t.textContent = '✓ Đã copy';
-            t.classList.add('copied');
-            setTimeout(() => { t.textContent = old; t.classList.remove('copied'); }, 1400);
-        }
-        return;
-    }
-    const all = e.target.closest('[data-copy-all]');
-    if (all) {
-        const lines = [];
-        ['hdxTokenBox', 'accessTokenBox', 'jwtTokenBox'].forEach(id => {
-            const el = $(id);
-            if (el) lines.push(el.textContent.trim());
-        });
-        if (lines.length) {
-            const ok = await copyText(lines.join('\n'));
-            if (ok) toast('Đã copy tất cả tokens');
-        }
-    }
+$('copyAllTokensBtn').addEventListener('click', async () => {
+    const text = ['hdxTokenBox', 'accessTokenBox', 'jwtTokenBox'].map(id => $(id).textContent.trim()).join('\n');
+    if (await copyText(text)) toast('Đã copy tất cả tokens', 'success');
 });
 
-/* =========================================================
-   ACCOUNT / VIP RENDER
-   ========================================================= */
 function renderAccount() {
+    const badge = $('statusBadge');
     if (!S.account) {
         hide('accountCard');
         show('loginCard');
-        txt('headerStatusBadge', 'Chưa đăng nhập');
-        $('headerStatusBadge').querySelector('.rounded-full').className = 'w-1.5 h-1.5 rounded-full bg-slate-400';
-        hide('headerLogoutBtn');
+        hide('logoutBtn');
+        badge.textContent = 'Chưa đăng nhập';
+        badge.className = 'status-badge';
+        txt('walletBalancePill', '0 VIN');
         return;
     }
     show('accountCard');
     hide('loginCard');
+    show('logoutBtn');
+    badge.textContent = S.account.nickname || 'Active';
+    badge.className = 'status-badge online';
     txt('accNickname', S.account.nickname || '---');
     txt('vinBalance', fmtNum(S.account.vinTotal));
     txt('xuBalance', fmtNum(S.account.xuTotal));
-    $('headerStatusBadge').innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> ' + (S.account.nickname || 'Active');
-    $('headerStatusBadge').style.color = 'var(--green)';
-    show('headerLogoutBtn');
-
+    txt('walletBalancePill', fmtNum(S.account.vinTotal) + ' VIN');
     txt('hdxTokenBox', S.hdxToken || '---');
     txt('accessTokenBox', S.tokens?.accessToken || '---');
     txt('jwtTokenBox', S.tokens?.jwtToken || '---');
-    txt('walletBalancePill', fmtNum(S.account.vinTotal) + ' VIN');
-    txt('sessionVipFallback', fmtNum(S.account.sessionVippoint || 0));
 }
 
 function renderVip() {
     if (!S.vip) return;
     const v = S.vip;
-    txt('vipBadgeLevel', 'VIP ' + (v.level || 1));
-    txt('vipCurrentLevel', 'VIP ' + (v.level || 1));
-    txt('pointExchangeable', fmtNum(v.pointExchangeable));
-    txt('vipTotalPoint', fmtNum(v.point));
-    txt('vipNextTarget', fmtNum(v.nextTarget));
+    txt('vipBadge', 'VIP ' + (v.level || 1));
     txt('nextVipLabel', 'VIP ' + (v.nextLevel || 1));
     txt('progressPercentText', (v.progressPercent || 0).toFixed(1) + '%');
-    txt('seekCurrentVip', v.level || 1);
-    txt('currentFloorText', fmtNum(v.currentFloor));
+    txt('vipTotalPoint', fmtNum(v.point));
     txt('pointsNeeded', fmtNum(v.pointsNeeded));
-    txt('seekNextVip', v.nextLevel || 1);
-    txt('nextTargetText', fmtNum(v.nextTarget));
-    txt('ranksPreview', fmtRanks(v.ranks));
-    const bar = $('vipProgressBar');
-    if (bar) bar.style.width = Math.min(100, Math.max(0, v.progressPercent || 0)) + '%';
+    txt('pointExchangeable', fmtNum(v.pointExchangeable));
+    $('vipProgressBar').style.width = Math.min(100, Math.max(0, v.progressPercent || 0)) + '%';
 }
 
-/* =========================================================
-   LOGIN
-   ========================================================= */
-$('loginForm').addEventListener('submit', async (e) => {
+function showLoginError(msg, detail = '') {
+    const el = $('loginError');
+    el.textContent = detail ? `${msg}\nChi tiết: ${detail}` : msg;
+    el.style.whiteSpace = 'pre-wrap';
+    show('loginError');
+}
+
+$('loginForm').addEventListener('submit', async e => {
     e.preventDefault();
+    hide('loginError');
     const un = $('username').value.trim();
     const pw = $('password').value.trim();
-    if (!un || !pw) { toast('Nhập đủ tài khoản và mật khẩu', 'warning'); return; }
-    $('submitBtn').disabled = true;
-    $('btnSpinner').classList.remove('hidden');
-    $('btnText').textContent = 'ĐANG ĐĂNG NHẬP...';
+    if (!un || !pw) { showLoginError('Nhập đầy đủ tài khoản và mật khẩu.'); return; }
+    $('loginBtn').disabled = true;
+    $('loginBtn').textContent = 'Đang đăng nhập...';
     try {
         const r = await api('/api/login', { method: 'POST', body: { un, pw } });
         if (!r.ok || !r.data?.success) {
-            toast(r.data?.message || 'Đăng nhập thất bại', 'error');
+            showLoginError(r.data?.message || `Đăng nhập thất bại (HTTP ${r.status})`, r.data?.detail || '');
             return;
         }
         S.hdxToken = r.data.hdxToken;
@@ -1062,26 +627,24 @@ $('loginForm').addEventListener('submit', async (e) => {
         S.vip = r.data.vip;
         S.tokens = r.data.tokens;
         localStorage.setItem(LS_KEY, JSON.stringify({
-            hdxToken: S.hdxToken, accessToken: S.tokens.accessToken,
-            jwtToken: S.tokens.jwtToken, nickname: S.account.nickname,
+            hdxToken: S.hdxToken,
+            accessToken: S.tokens.accessToken,
+            jwtToken: S.tokens.jwtToken,
+            nickname: S.account.nickname,
             account: S.account,
         }));
         renderAccount();
         renderVip();
-        toast('Đăng nhập thành công!');
-        showTab('home');
+        updateDocUrls();
+        toast('Đăng nhập thành công', 'success');
     } catch (err) {
-        toast('Lỗi kết nối: ' + err.message, 'error');
+        showLoginError('Lỗi kết nối tới server.', err.message);
     } finally {
-        $('submitBtn').disabled = false;
-        $('btnSpinner').classList.add('hidden');
-        $('btnText').textContent = 'ĐĂNG NHẬP VIP';
+        $('loginBtn').disabled = false;
+        $('loginBtn').textContent = 'Đăng nhập';
     }
 });
 
-/* =========================================================
-   RESTORE / LOGOUT
-   ========================================================= */
 async function restoreSession() {
     const raw = localStorage.getItem(LS_KEY);
     if (!raw) return;
@@ -1104,118 +667,68 @@ async function restoreSession() {
             S.tokens = r.data.tokens;
             renderAccount();
             renderVip();
-            localStorage.setItem(LS_KEY, JSON.stringify({
-                hdxToken: S.hdxToken, accessToken: S.tokens.accessToken,
-                jwtToken: S.tokens.jwtToken, nickname: S.account.nickname,
-                account: S.account,
-            }));
+            updateDocUrls();
         }
-    } catch (e) {
-        // ignore
-    }
+    } catch {}
 }
 
-$('headerLogoutBtn').addEventListener('click', () => {
-    Swal.fire({
-        title: 'Đăng xuất?', text: 'Xóa phiên đăng nhập hiện tại trên thiết bị.',
-        icon: 'question', showCancelButton: true, confirmButtonText: 'Đăng xuất', cancelButtonText: 'Hủy'
-    }).then(res => {
-        if (res.isConfirmed) {
-            localStorage.removeItem(LS_KEY);
-            S.hdxToken = S.account = S.vip = S.tokens = null;
-            renderAccount();
-            showTab('home');
-        }
-    });
+$('logoutBtn').addEventListener('click', () => {
+    localStorage.removeItem(LS_KEY);
+    S.hdxToken = S.account = S.vip = S.tokens = null;
+    stopCashinCountdown();
+    renderAccount();
+    updateDocUrls();
+    showTab('home');
 });
 
-/* =========================================================
-   REFRESH VIP
-   ========================================================= */
 $('refreshVipBtn').addEventListener('click', async () => {
-    if (!S.hdxToken) { toast('Vui lòng đăng nhập', 'warning'); return; }
+    if (!S.hdxToken) return toast('Vui lòng đăng nhập', 'error');
     try {
         const r = await api('/api/huydaixuvn/lc79/me');
         if (r.ok && r.data?.success) {
             S.vip = r.data.vip;
             S.account = r.data.account;
-            renderVip();
             renderAccount();
-            toast('Đã đồng bộ VIP');
+            renderVip();
+            toast('Đã cập nhật VIP', 'success');
         } else {
-            toast('Lỗi đồng bộ VIP', 'error');
+            toast(r.data?.loi || 'Không cập nhật được VIP', 'error');
         }
-    } catch (e) { toast('Lỗi kết nối', 'error'); }
+    } catch (e) { toast('Lỗi kết nối: ' + e.message, 'error'); }
 });
 
-/* =========================================================
-   WALLET SUBVIEWS
-   ========================================================= */
-function openWalletSubView(name) {
-    if (!S.hdxToken) { toast('Vui lòng đăng nhập', 'warning'); return; }
-    hide('walletMenu');
-    hide('wallet-subview-cashin');
-    hide('wallet-subview-withdraw');
-    show('wallet-subview-' + name);
-    if (name === 'withdraw') loadBanksAndWallets();
-}
-function closeWalletSubView() {
-    hide('wallet-subview-cashin');
-    hide('wallet-subview-withdraw');
-    show('walletMenu');
-    stopCashinCountdown();
-}
-function openCashInFromService() {
-    showTab('wallet');
-    openWalletSubView('cashin');
-}
-
-/* Cash-in quick amount chips */
-document.querySelectorAll('#cashinQuickAmounts .amount-chip').forEach(chip => {
+/* CASH-IN */
+document.querySelectorAll('#cashinQuickAmounts .chip').forEach(chip => {
     chip.addEventListener('click', () => {
-        document.querySelectorAll('#cashinQuickAmounts .amount-chip').forEach(c => c.classList.remove('active'));
+        document.querySelectorAll('#cashinQuickAmounts .chip').forEach(c => c.classList.remove('active'));
         chip.classList.add('active');
         $('cashinAmountInput').value = chip.dataset.amount;
     });
 });
 
-/* Cash-in countdown */
 function stopCashinCountdown() {
-    if (S.cashinCountdown) {
-        clearInterval(S.cashinCountdown);
-        S.cashinCountdown = null;
-    }
+    if (S.cashinCountdown) { clearInterval(S.cashinCountdown); S.cashinCountdown = null; }
 }
 function startCashinCountdown(expireUnix) {
     stopCashinCountdown();
-    const badge = $('cashinCountdownBadge');
-    if (!badge) return;
-    const end = (expireUnix && expireUnix > 1e9) ? expireUnix * 1000 : (Date.now() + 900000);
+    const end = (expireUnix && expireUnix > 1e9) ? expireUnix * 1000 : Date.now() + 900000;
     const tick = () => {
         const left = Math.max(0, Math.floor((end - Date.now()) / 1000));
         const mm = String(Math.floor(left / 60)).padStart(2, '0');
         const ss = String(left % 60).padStart(2, '0');
-        badge.textContent = mm + ':' + ss;
-        if (left <= 0) {
-            badge.textContent = 'HẾT HẠN';
-            badge.style.color = '#dc2626';
-            stopCashinCountdown();
-        } else {
-            badge.style.color = '';
-        }
+        txt('cashinCountdownBadge', left <= 0 ? 'HẾT HẠN' : `${mm}:${ss}`);
+        if (left <= 0) stopCashinCountdown();
     };
     tick();
     S.cashinCountdown = setInterval(tick, 1000);
 }
 
-/* Cash-in submit */
 $('cashinSubmitBtn').addEventListener('click', async () => {
-    if (!S.hdxToken) { toast('Vui lòng đăng nhập', 'warning'); return; }
+    if (!S.hdxToken) return toast('Vui lòng đăng nhập', 'error');
     const amount = parseInt($('cashinAmountInput').value || '0', 10);
-    if (!amount || amount <= 0) { toast('Số tiền không hợp lệ', 'warning'); return; }
+    if (!amount || amount <= 0) return toast('Số tiền không hợp lệ', 'error');
     $('cashinSubmitBtn').disabled = true;
-    $('cashinSpinner').classList.remove('hidden');
-    $('cashinBtnText').textContent = 'ĐANG TẠO QR...';
+    $('cashinSubmitBtn').textContent = 'Đang tạo QR...';
     try {
         const r = await api('/api/huydaixuvn/lc79/cashin', { params: { amount } });
         if (r.ok && r.data?.trang_thai) {
@@ -1228,265 +741,168 @@ $('cashinSubmitBtn').addEventListener('click', async () => {
             txt('cashinAmountText', fmtNum(d.so_tien || amount) + ' VND');
             show('cashinResultCard');
             startCashinCountdown(d.het_han || 0);
-            const openBtn = $('cashinOpenUrlBtn');
-            openBtn.onclick = () => {
+            $('cashinOpenUrlBtn').onclick = () => {
                 const url = d.url || d.qr_link || '';
                 if (url) window.open(url, '_blank');
-                else toast('Không có link QR', 'info');
+                else toast('Không có link QR', 'error');
             };
-            toast('Tạo mã QR thành công!');
+            toast('Tạo mã QR thành công', 'success');
         } else {
             toast(r.data?.thong_bao || r.data?.loi || 'Tạo QR thất bại', 'error');
         }
     } catch (e) { toast('Lỗi kết nối: ' + e.message, 'error'); }
     finally {
         $('cashinSubmitBtn').disabled = false;
-        $('cashinSpinner').classList.add('hidden');
-        $('cashinBtnText').textContent = 'TẠO MÃ QR NẠP TIỀN';
+        $('cashinSubmitBtn').textContent = 'Tạo mã QR nạp tiền';
     }
 });
+$('cashinResetBtn').addEventListener('click', () => { hide('cashinResultCard'); stopCashinCountdown(); });
 
-$('cashinRefreshBtn').addEventListener('click', () => {
-    hide('cashinResultCard');
-    stopCashinCountdown();
-});
-
-/* =========================================================
-   BANKS & WALLETS
-   ========================================================= */
+/* WITHDRAW */
+$('reloadBanksBtn').addEventListener('click', loadBanksAndWallets);
 async function loadBanksAndWallets() {
-    if (!S.hdxToken) { toast('Vui lòng đăng nhập', 'warning'); return; }
-    loadBanks();
-    loadWallets();
-}
-
-async function loadBanks() {
+    if (!S.hdxToken) return toast('Vui lòng đăng nhập', 'error');
     try {
-        const r = await api('/api/huydaixuvn/lc79/banks');
-        if (r.ok && r.data?.trang_thai) {
-            S.banks = r.data.ngan_hang || [];
-            const sel1 = $('withdrawBankSelect');
-            const sel2 = $('withdrawBankSelectService');
-            [sel1, sel2].forEach(sel => {
-                if (!sel) return;
-                sel.innerHTML = '<option value="">-- Chọn ngân hàng --</option>';
-                S.banks.forEach(b => {
-                    const opt = document.createElement('option');
-                    const code = b.code || b.type || b.bankCode || b.id || '';
-                    const name = b.name || b.bankName || b.title || code;
-                    opt.value = code;
-                    opt.textContent = `${name} (${code})`;
-                    opt.dataset.type = code;
-                    opt.dataset.name = name;
-                    sel.appendChild(opt);
-                });
+        const rb = await api('/api/huydaixuvn/lc79/banks');
+        if (rb.ok && rb.data?.trang_thai) {
+            const sel = $('withdrawBankSelect');
+            sel.innerHTML = '<option value="">-- Chọn ngân hàng --</option>';
+            (rb.data.ngan_hang || []).forEach(b => {
+                const code = b.code || b.type || b.bankCode || b.id || '';
+                const name = b.name || b.bankName || b.title || code;
+                const opt = document.createElement('option');
+                opt.value = code;
+                opt.textContent = `${name} (${code})`;
+                sel.appendChild(opt);
             });
         }
-    } catch (e) {}
-}
-
-async function loadWallets() {
-    const boxes = [$('linkedWalletsBox'), $('linkedWalletsBoxService')];
-    boxes.forEach(box => {
-        if (box) box.innerHTML = '<div class="text-[11px]" style="color:var(--muted)">Đang tải ví...</div>';
-    });
+    } catch {}
+    const box = $('linkedWalletsBox');
+    box.innerHTML = '<div class="stat-label">Đang tải ví liên kết...</div>';
     try {
-        const r = await api('/api/huydaixuvn/lc79/wallets');
-        if (r.ok && r.data?.trang_thai) {
-            S.wallets = r.data.vi_da_lien_ket || [];
-            const html = S.wallets.length === 0
-                ? '<div class="text-[11px]" style="color:var(--muted)">Chưa có ví nào liên kết</div>'
-                : S.wallets.map((w, i) => {
-                    const type = w.type || w.bankType || w.bankCode || '---';
-                    const number = w.number || w.accountNumber || w.account || '---';
-                    const name = w.name || w.accountName || '---';
-                    return `
-                        <button onclick="fillWithdrawForm('${type}', '${number}', '${name}')" class="service-row w-full text-left">
-                            <div class="flex items-center gap-3">
-                                <div class="w-9 h-9 rounded-xl flex items-center justify-center font-extrabold text-[10px]" style="background:linear-gradient(135deg,#3b82f6,#1d4ed8); color:white">${type.slice(0,3)}</div>
-                                <div>
-                                    <div class="text-[12px] font-bold" style="color:var(--text)">${type} · ${number}</div>
-                                    <div class="text-[10px]" style="color:var(--muted)">${name}</div>
-                                </div>
-                            </div>
-                            <span class="text-sm" style="color:var(--gold)">›</span>
-                        </button>
-                    `;
-                }).join('');
-            boxes.forEach(box => { if (box) box.innerHTML = html; });
-        } else {
-            boxes.forEach(box => {
-                if (box) box.innerHTML = '<div class="text-[11px]" style="color:var(--muted)">Không tải được ví</div>';
-            });
-        }
-    } catch (e) {
-        boxes.forEach(box => {
-            if (box) box.innerHTML = '<div class="text-[11px]" style="color:var(--muted)">Lỗi tải ví</div>';
+        const rw = await api('/api/huydaixuvn/lc79/wallets');
+        const list = (rw.ok && rw.data?.trang_thai) ? (rw.data.vi_da_lien_ket || []) : [];
+        if (!list.length) { box.innerHTML = '<div class="stat-label">Chưa có ví liên kết.</div>'; return; }
+        box.innerHTML = '';
+        list.forEach(w => {
+            const type = w.type || w.bankType || w.bankCode || '';
+            const number = w.number || w.accountNumber || w.account || '';
+            const name = w.name || w.accountName || '';
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'wallet-item';
+            btn.innerHTML = `<div><b class="mono">${type}</b> · <span class="mono">${number}</span><div class="stat-label">${name}</div></div><span style="color:var(--primary);font-size:12px;">Chọn</span>`;
+            btn.onclick = () => {
+                $('withdrawTypeInput').value = type;
+                $('withdrawNumberInput').value = number;
+                $('withdrawNameInput').value = name;
+                $('withdrawBankSelect').value = type;
+            };
+            box.appendChild(btn);
         });
-    }
+    } catch { box.innerHTML = '<div class="stat-label">Không tải được ví liên kết.</div>'; }
 }
 
-function fillWithdrawForm(type, number, name) {
-    ['', 'Service'].forEach(sfx => {
-        const t = $('withdrawTypeInput' + sfx);
-        const n = $('withdrawNumberInput' + sfx);
-        const nm = $('withdrawNameInput' + sfx);
-        if (t) t.value = type;
-        if (n) n.value = number;
-        if (nm) nm.value = name;
-    });
-    ['withdrawBankSelect', 'withdrawBankSelectService'].forEach(id => {
-        const sel = $(id);
-        if (!sel) return;
-        for (let i = 0; i < sel.options.length; i++) {
-            if (sel.options[i].value === type) { sel.selectedIndex = i; break; }
-        }
-    });
-}
-
-/* Bind bank select change */
-['withdrawBankSelect', 'withdrawBankSelectService'].forEach((id, idx) => {
-    const sel = $(id);
-    if (!sel) return;
-    const sfx = idx === 0 ? '' : 'Service';
-    sel.addEventListener('change', () => {
-        const typeInput = $('withdrawTypeInput' + sfx);
-        if (typeInput) typeInput.value = sel.value;
-        const opt = sel.options[sel.selectedIndex];
-        if (opt && opt.dataset.name) {
-            const nameInput = $('withdrawNameInput' + sfx);
-            if (nameInput && !nameInput.value) nameInput.value = opt.dataset.name.toUpperCase();
-        }
-    });
+$('withdrawBankSelect').addEventListener('change', () => {
+    $('withdrawTypeInput').value = $('withdrawBankSelect').value;
 });
 
-/* Withdraw submit */
-function bindWithdrawSubmit(btnId, sfx) {
-    const btn = $(btnId);
-    if (!btn) return;
-    btn.addEventListener('click', async () => {
-        if (!S.hdxToken) { toast('Vui lòng đăng nhập', 'warning'); return; }
-        const type = $('withdrawTypeInput' + sfx).value.trim();
-        const number = $('withdrawNumberInput' + sfx).value.trim();
-        const name = $('withdrawNameInput' + sfx).value.trim().toUpperCase();
-        const amount = parseInt($('withdrawAmountInput' + sfx).value || '0', 10);
-        const otp = $('withdrawOtpInput' + sfx).value.trim();
-        if (!type || !number || !name || !amount) {
-            toast('Vui lòng nhập đủ thông tin', 'warning'); return;
-        }
-        btn.disabled = true;
-        const spinner = $('withdrawSpinner' + sfx);
-        const label = $('withdrawBtnText' + sfx);
-        spinner?.classList.remove('hidden');
-        if (label) label.textContent = 'ĐANG XỬ LÝ...';
-        try {
-            const r = await api('/api/huydaixuvn/lc79/withdraw', {
-                method: 'POST',
-                body: { type, number, name, amount, otp },
-            });
-            if (r.ok && r.data?.trang_thai) {
-                toast(r.data.thong_bao || 'Rút tiền thành công!');
-                if (r.data.current_money !== null && r.data.current_money !== undefined) {
-                    if (S.account) S.account.vinTotal = r.data.current_money;
-                    txt('vinBalance', fmtNum(r.data.current_money));
-                    txt('walletBalancePill', fmtNum(r.data.current_money) + ' VIN');
-                }
-            } else {
-                toast(r.data?.thong_bao || r.data?.loi || 'Rút tiền thất bại', 'error');
-            }
-        } catch (e) { toast('Lỗi kết nối: ' + e.message, 'error'); }
-        finally {
-            btn.disabled = false;
-            spinner?.classList.add('hidden');
-            if (label) label.textContent = 'XÁC NHẬN RÚT TIỀN';
-        }
-    });
-}
-bindWithdrawSubmit('withdrawSubmitBtn', '');
-bindWithdrawSubmit('withdrawSubmitBtnService', 'Service');
-
-/* =========================================================
-   SERVICES SUBVIEWS
-   ========================================================= */
-function openServiceSubView(name) {
-    if (!S.hdxToken) { toast('Vui lòng đăng nhập', 'warning'); return; }
-    hide('servicesMenu');
-    ['giftcode', 'withdraw'].forEach(n => hide('subview-' + n));
-    show('subview-' + name);
-    if (name === 'withdraw') loadBanksAndWallets();
-}
-function closeServiceSubView() {
-    ['giftcode', 'withdraw'].forEach(n => hide('subview-' + n));
-    show('servicesMenu');
-}
-function openSupportAlert() {
-    Swal.fire({
-        title: 'Hỗ Trợ Kỹ Thuật',
-        html: '<div style="text-align:left;font-size:13px;line-height:1.6">Vui lòng liên hệ quản trị viên qua kênh chính thức để được hỗ trợ 24/7.</div>',
-        icon: 'info',
-        confirmButtonText: 'Đã hiểu',
-    });
-}
-
-/* Giftcode */
-$('redeemCodeBtn').addEventListener('click', async () => {
-    if (!S.hdxToken) { toast('Vui lòng đăng nhập', 'warning'); return; }
-    const code = $('giftcodeInput').value.trim().toUpperCase();
-    if (!code) { toast('Vui lòng nhập mã code', 'warning'); return; }
-    $('redeemCodeBtn').disabled = true;
-    $('redeemSpinner').classList.remove('hidden');
-    $('redeemBtnText').textContent = 'ĐANG NHẬP...';
+$('withdrawSubmitBtn').addEventListener('click', async () => {
+    if (!S.hdxToken) return toast('Vui lòng đăng nhập', 'error');
+    const type = $('withdrawTypeInput').value.trim();
+    const number = $('withdrawNumberInput').value.trim();
+    const name = $('withdrawNameInput').value.trim().toUpperCase();
+    const amount = parseInt($('withdrawAmountInput').value || '0', 10);
+    const otp = $('withdrawOtpInput').value.trim();
+    if (!type || !number || !name || !amount) return toast('Nhập đủ thông tin rút tiền', 'error');
+    $('withdrawSubmitBtn').disabled = true;
+    $('withdrawSubmitBtn').textContent = 'Đang xử lý...';
     try {
-        const r = await api('/api/huydaixuvn/lc79/giftcode', { params: { code } });
+        const r = await api('/api/huydaixuvn/lc79/withdraw', {
+            method: 'POST',
+            body: { type, number, name, amount, otp },
+        });
         if (r.ok && r.data?.trang_thai) {
-            toast(r.data.thong_bao || 'Nhập mã thành công!');
-            $('giftcodeInput').value = '';
+            toast(r.data.thong_bao || 'Rút tiền thành công', 'success');
+            if (r.data.current_money != null && S.account) {
+                S.account.vinTotal = r.data.current_money;
+                renderAccount();
+            }
         } else {
-            toast(r.data?.loi || r.data?.thong_bao || 'Nhập mã thất bại', 'error');
+            toast(r.data?.thong_bao || r.data?.loi || 'Rút tiền thất bại', 'error');
         }
     } catch (e) { toast('Lỗi kết nối: ' + e.message, 'error'); }
     finally {
-        $('redeemCodeBtn').disabled = false;
-        $('redeemSpinner').classList.add('hidden');
-        $('redeemBtnText').textContent = 'NHẬP CODE NGAY';
+        $('withdrawSubmitBtn').disabled = false;
+        $('withdrawSubmitBtn').textContent = 'Xác nhận rút tiền';
     }
 });
 
-/* =========================================================
-   DOCS: UPDATE URLS
-   ========================================================= */
+/* GIFTCODE */
+$('redeemCodeBtn').addEventListener('click', async () => {
+    if (!S.hdxToken) return toast('Vui lòng đăng nhập', 'error');
+    const code = $('giftcodeInput').value.trim().toUpperCase();
+    const msg = $('giftcodeMsg');
+    hide('giftcodeMsg');
+    if (!code) return toast('Vui lòng nhập mã code', 'error');
+    $('redeemCodeBtn').disabled = true;
+    $('redeemCodeBtn').textContent = 'Đang nhập...';
+    try {
+        const r = await api('/api/huydaixuvn/lc79/giftcode', { params: { code } });
+        if (r.ok && r.data?.trang_thai) {
+            msg.className = 'alert alert-success';
+            msg.textContent = r.data.thong_bao || 'Nhập mã thành công!';
+            $('giftcodeInput').value = '';
+        } else {
+            msg.className = 'alert alert-error';
+            msg.textContent = r.data?.loi || r.data?.thong_bao || 'Nhập mã thất bại';
+        }
+        show('giftcodeMsg');
+    } catch (e) {
+        msg.className = 'alert alert-error';
+        msg.textContent = 'Lỗi kết nối: ' + e.message;
+        show('giftcodeMsg');
+    } finally {
+        $('redeemCodeBtn').disabled = false;
+        $('redeemCodeBtn').textContent = 'Nhập code';
+    }
+});
+
+/* DOCS */
 function updateDocUrls() {
-    const origin = window.location.origin;
+    const origin = window.location.protocol === 'file:' ? 'http://127.0.0.1:5000' : window.location.origin;
     const base = origin + '/api/huydaixuvn/lc79';
     const tk = S.hdxToken || 'hdx-{token}';
-    const map = {
-        baseOriginCode: origin,
-        docUrlLogin: `${base}/login?token=${tk}`,
-        docUrlJwt: `${base}/jwt?token=${tk}`,
-        docUrlVip: `${base}/vippoint?token=${tk}`,
-        docUrlGiftcode: `${base}/giftcode?token=${tk}&code=PUNICMCOG`,
-        docUrlCashin: `${base}/cashin?token=${tk}&amount=200000`,
-        docUrlBanks: `${base}/banks?token=${tk}`,
-        docUrlWallets: `${base}/wallets?token=${tk}`,
-        docUrlWithdraw: `${base}/withdraw?token=${tk}&type=MBB&number=101072011&name=NGUYENVANGIAHUY&amount=200000&otp=`,
-    };
-    Object.entries(map).forEach(([id, val]) => {
-        const el = $(id);
-        if (el) el.textContent = val;
-    });
+    txt('baseOriginCode', origin);
+    const items = [
+        ['1. Login Info', 'GET', `${base}/login?token=${tk}`],
+        ['2. JWT & Access Token', 'GET', `${base}/jwt?token=${tk}`],
+        ['3. VIP Point', 'GET', `${base}/vippoint?token=${tk}`],
+        ['4. Nhập Giftcode', 'GET/POST', `${base}/giftcode?token=${tk}&code=PUNICMCOG`],
+        ['5. Nạp QR (Cash-in)', 'GET/POST', `${base}/cashin?token=${tk}&amount=200000`],
+        ['6. Danh sách ngân hàng', 'GET', `${base}/banks?token=${tk}`],
+        ['7. Ví liên kết', 'GET', `${base}/wallets?token=${tk}`],
+        ['8. Rút tiền', 'POST/GET', `${base}/withdraw?token=${tk}&type=MBB&number=101072011&name=NGUYENVANA&amount=200000&otp=`],
+    ];
+    $('docsList').innerHTML = items.map(([title, method, url], i) => `
+        <div class="doc-item">
+            <div class="row-between">
+                <b style="font-size:13px;">${title}</b>
+                <div style="display:flex;gap:6px;align-items:center;">
+                    <span class="method">${method}</span>
+                    <button class="btn btn-sm btn-outline" data-copy="docUrl${i}">Copy</button>
+                </div>
+            </div>
+            <div id="docUrl${i}" class="token-box mono">${url}</div>
+        </div>
+    `).join('');
 }
 
-/* =========================================================
-   BOOT
-   ========================================================= */
 (async function boot() {
-    updateDocUrls();
     renderAccount();
-    await restoreSession();
     updateDocUrls();
-    showTab('home');
+    await restoreSession();
 })();
 </script>
-
 </body>
 </html>

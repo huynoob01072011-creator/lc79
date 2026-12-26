@@ -24,10 +24,14 @@ COMMON_HEADERS = {
     'User-Agent': 'Brothers/0 CFNetwork/3896.100.1.2.1 Darwin/27.0.0',
     'Accept': '*/*',
     'Accept-Language': 'vi-VN,vi;q=0.9',
-    'Content-Type': 'application/json',
     'Cache-Control': 'no-cache',
     'Connection': 'keep-alive',
     'Accept-Encoding': 'gzip, deflate',
+}
+
+JSON_HEADERS = {
+    **COMMON_HEADERS,
+    'Content-Type': 'application/json',
 }
 
 app = Flask(__name__, static_folder='.')
@@ -56,6 +60,16 @@ def decode_session_key(session_key: str) -> dict:
         return json.loads(decoded_str)
     except Exception:
         return {}
+
+
+def parse_json_safe(resp):
+    text = (resp.text or '').strip()
+    if not text:
+        return None, f'Phản hồi rỗng (HTTP {resp.status_code})'
+    try:
+        return resp.json(), None
+    except ValueError:
+        return None, f'Phản hồi không phải JSON (HTTP {resp.status_code}): {text[:200]}'
 
 
 # ---------------- VIP LOGIC ----------------
@@ -106,8 +120,11 @@ def fetch_vippoint(access_token, jwt_token, fallback_level=0, fallback_ranks=Non
     params = {'cp': 'R', 'cl': 'R', 'pf': 'ios', 'at': access_token}
     headers = {**COMMON_HEADERS, 'Host': 'wlb.tele68.com', 'Authorization': f'Bearer {jwt_token}'}
     resp = requests.get(VIPPOINT_URL, params=params, headers=headers, timeout=15)
-    resp.raise_for_status()
-    vip_json = resp.json()
+    vip_json, err = parse_json_safe(resp)
+    if vip_json is None:
+        raise ValueError(err)
+    if resp.status_code >= 400:
+        raise ValueError(vip_json.get('message') or f'HTTP {resp.status_code}')
     ranks = normalize_ranks(vip_json.get('ranks'), fallback_ranks)
     point = float(vip_json.get('point', 0) or 0)
     point_exchangeable = float(vip_json.get('pointExchangeable', 0) or 0)
@@ -148,17 +165,40 @@ def perform_login(username, password):
     pw_md5 = ensure_md5(password)
     params = {'c': '3', 'un': username.strip(), 'pw': pw_md5, 'cp': 'R', 'cl': 'R', 'pf': 'ios', 'at': ''}
     resp = requests.get(LOGIN_URL, params=params, headers=COMMON_HEADERS, timeout=15)
-    resp.raise_for_status()
-    data = resp.json()
-    if not data.get('success'):
-        return {'success': False, 'errorCode': data.get('errorCode', 'ERR'),
-                'message': f"Đăng nhập thất bại (Mã lỗi: {data.get('errorCode', 'N/A')})"}
+    data, err = parse_json_safe(resp)
+    if data is None:
+        return {
+            'success': False,
+            'errorCode': resp.status_code,
+            'message': f'Máy chủ đăng nhập trả về dữ liệu lỗi.',
+            'detail': err,
+        }
+    if resp.status_code >= 400 or not data.get('success'):
+        err_code = data.get('errorCode', resp.status_code)
+        err_msg = data.get('message') or f'Đăng nhập thất bại (Mã lỗi: {err_code})'
+        return {
+            'success': False,
+            'errorCode': err_code,
+            'message': err_msg,
+            'detail': json.dumps(data, ensure_ascii=False)[:300] if not data.get('message') else '',
+        }
+    access_token = (data.get('accessToken') or '').strip()
+    if not access_token:
+        return {
+            'success': False,
+            'errorCode': 'NO_ACCESS_TOKEN',
+            'message': 'Không nhận được accessToken từ LC79.',
+            'detail': json.dumps(data, ensure_ascii=False)[:300],
+        }
     session_key = data.get('sessionKey', '')
     session_info = decode_session_key(session_key)
     nickname = session_info.get('nickname') or username.strip()
     return {
-        'success': True, 'nickname': nickname, 'accessToken': data.get('accessToken', ''),
-        'sessionKey': session_key, 'curLevel': data.get('curLevel', 0),
+        'success': True,
+        'nickname': nickname,
+        'accessToken': access_token,
+        'sessionKey': session_key,
+        'curLevel': data.get('curLevel', 0),
         'levelRatio': data.get('levelRatio') or DEFAULT_RANKS,
         'account': {
             'nickname': nickname,
@@ -174,25 +214,27 @@ def perform_login(username, password):
 def fetch_jwt_token(nickname, access_token):
     if not nickname or not access_token:
         return {'success': False, 'message': 'Thiếu nickName hoặc accessToken.'}
-    headers = {**COMMON_HEADERS, 'Host': 'wlb.tele68.com', 'Authorization': 'Bearer null'}
+    headers = {**JSON_HEADERS, 'Host': 'wlb.tele68.com', 'Authorization': 'Bearer null'}
     payload = {'nickName': nickname, 'accessToken': access_token}
     resp = requests.post(AUTH_LOGIN_URL, json=payload, headers=headers, timeout=15)
-    resp.raise_for_status()
-    data = resp.json()
+    data, err = parse_json_safe(resp)
+    if data is None:
+        return {
+            'success': False,
+            'message': 'Máy chủ JWT trả về dữ liệu lỗi.',
+            'detail': err,
+        }
     jwt_token = data.get('token')
-    if not jwt_token:
-        return {'success': False, 'message': 'Không nhận được JWT token.', 'raw': data}
+    if not jwt_token and isinstance(data.get('data'), dict):
+        jwt_token = data['data'].get('token')
+    if resp.status_code >= 400 or not jwt_token:
+        return {
+            'success': False,
+            'message': data.get('message') or f'Không nhận được JWT token (HTTP {resp.status_code}).',
+            'detail': json.dumps(data, ensure_ascii=False)[:300],
+            'raw': data,
+        }
     return {'success': True, 'jwtToken': jwt_token, 'raw': data}
-
-
-def parse_json_safe(resp):
-    text = (resp.text or '').strip()
-    if not text:
-        return None, 'Empty response body'
-    try:
-        return resp.json(), None
-    except ValueError as exc:
-        return None, f'Non-JSON response (status={resp.status_code}): {text[:160]}'
 
 
 # ---------------- GIFTCODE / BANK / WALLET / WITHDRAW / CASHIN ----------------
@@ -202,7 +244,7 @@ def redeem_giftcode(access_token, jwt_token, code):
     if not code:
         return {'success': False, 'statusCode': 400, 'message': 'Vui lòng nhập mã code LC79.', 'error': 'Bad Request'}
     params = {'cp': 'R', 'cl': 'R', 'pf': 'ios', 'at': access_token}
-    headers = {**COMMON_HEADERS, 'Host': 'gameapi.tele68.com', 'Authorization': f'Bearer {jwt_token}'}
+    headers = {**JSON_HEADERS, 'Host': 'gameapi.tele68.com', 'Authorization': f'Bearer {jwt_token}'}
     resp = requests.post(GIFTCODE_URL, params=params, json={'code': code, 'captcha': ''}, headers=headers, timeout=15)
     data, err = parse_json_safe(resp)
     if data is None:
@@ -266,7 +308,7 @@ def perform_withdraw(access_token, jwt_token, bank_type, number, name, amount, o
     if not bank_type or not number or not name or not amount or int(amount) <= 0:
         return {'success': False, 'code': 400, 'message': 'Thiếu thông tin rút tiền.', 'current_money': None, 'raw': {}}
     params = {'cp': 'R', 'cl': 'R', 'pf': 'ios', 'at': access_token}
-    headers = {**COMMON_HEADERS, 'Host': 'gameapi.tele68.com', 'Authorization': f'Bearer {jwt_token}'}
+    headers = {**JSON_HEADERS, 'Host': 'gameapi.tele68.com', 'Authorization': f'Bearer {jwt_token}'}
     payload = {'type': bank_type, 'number': number, 'name': name, 'amount': int(amount), 'otp': otp}
     try:
         resp = requests.post(CASHOUT_BANK_URL, params=params, json=payload, headers=headers, timeout=15)
@@ -349,6 +391,11 @@ def add_no_cache(resp):
 @app.route('/')
 def index():
     return send_from_directory(os.path.dirname(os.path.abspath(__file__)), 'index.html')
+
+
+@app.route('/api/health', methods=['GET'])
+def api_health():
+    return jsonify({'ok': True, 'api_version': API_VERSION})
 
 
 @app.route('/api/login', methods=['POST'])
