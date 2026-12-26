@@ -603,7 +603,10 @@ function renderVip() {
 
 function showLoginError(msg, detail = '') {
     const el = $('loginError');
-    el.textContent = detail ? `${msg}\nChi tiết: ${detail}` : msg;
+    const detailText = detail
+        ? (typeof detail === 'string' ? detail : JSON.stringify(detail, null, 2))
+        : '';
+    el.textContent = detailText ? `${msg}\nChi tiết:\n${detailText}` : msg;
     el.style.whiteSpace = 'pre-wrap';
     show('loginError');
 }
