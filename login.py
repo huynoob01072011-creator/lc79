@@ -48,8 +48,7 @@ async def login_tele68(
     async with httpx.AsyncClient(timeout=15.0, follow_redirects=True) as client:
         resp = await client.get(API_TELE68, params=params, headers={"Accept": "application/json, text/plain, */*"})
         resp.raise_for_status()
-        data = resp.json()
-    return data
+        return resp.json()
 
 
 async def login_wlb(

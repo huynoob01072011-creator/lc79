@@ -1,8 +1,10 @@
+import asyncio
 import json
 import os
 import secrets
 from typing import Any, Dict, Optional
 
+import httpx
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, Response
@@ -22,13 +24,10 @@ app.add_middleware(
 )
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-
-# Lưu trữ API key trong bộ nhớ (mỗi lần đăng nhập tạo key dạng ztggh-apikey-...)
 API_KEY_STORE: Dict[str, Dict[str, Any]] = {}
 
 
 def json_utf8(data: Dict[str, Any], status_code: int = 200) -> Response:
-    """Trả về JSON 1 dòng, tiếng Việt có dấu (ensure_ascii=False)."""
     body = json.dumps(data, ensure_ascii=False, separators=(",", ":"))
     return Response(content=body, status_code=status_code, media_type="application/json; charset=utf-8")
 
@@ -158,6 +157,26 @@ async def execute_login_flow(
     return record
 
 
+async def _keep_alive_loop() -> None:
+    ping_url = (os.environ.get("KEEP_ALIVE_URL") or "").strip()
+    if not ping_url:
+        return
+    interval = int(os.environ.get("KEEP_ALIVE_SECONDS", "600"))
+    while True:
+        await asyncio.sleep(max(60, interval))
+        try:
+            async with httpx.AsyncClient(timeout=10.0) as client:
+                await client.get(ping_url)
+        except Exception:
+            pass
+
+
+@app.on_event("startup")
+async def on_startup() -> None:
+    if (os.environ.get("KEEP_ALIVE_URL") or "").strip():
+        asyncio.create_task(_keep_alive_loop())
+
+
 class LoginRequest(BaseModel):
     username: str
     password: str
@@ -176,7 +195,7 @@ class VipPointRequest(BaseModel):
     pf: str = "ios"
 
 
-@app.get("/")
+@app.api_route("/", methods=["GET", "HEAD"])
 async def serve_index():
     index_path = os.path.join(BASE_DIR, "index.html")
     if not os.path.exists(index_path):
@@ -184,7 +203,11 @@ async def serve_index():
     return FileResponse(index_path)
 
 
-# GET /api/login?username=&password= (hỗ trợ cả typo ?pasword= như yêu cầu)
+@app.api_route("/health", methods=["GET", "HEAD"])
+async def health_check():
+    return Response(content="ok", status_code=200, media_type="text/plain")
+
+
 @app.get("/api/login")
 async def api_login_get(
     username: str = Query(..., description="Tên đăng nhập LC79"),
@@ -217,7 +240,6 @@ async def api_login_get(
     })
 
 
-# POST /api/login (dùng cho giao diện web)
 @app.post("/api/login")
 async def api_login_post(req: LoginRequest):
     try:
@@ -235,7 +257,6 @@ async def api_login_post(req: LoginRequest):
     return res
 
 
-# GET /api/infomation?apikey= (trả về JSON 1 dòng tiếng Việt có dấu)
 @app.get("/api/infomation")
 async def api_information(apikey: str = Query(..., description="API key dạng ztggh-apikey-...")):
     entry = API_KEY_STORE.get(apikey.strip())
@@ -265,5 +286,5 @@ async def api_vippoint(req: VipPointRequest):
 
 if __name__ == "__main__":
     import uvicorn
-    port = int(os.environ.get("PORT", 8000))
+    port = int(os.environ.get("PORT", 10000))
     uvicorn.run("main:app", host="0.0.0.0", port=port, reload=False)
