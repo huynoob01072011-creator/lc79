@@ -10,7 +10,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel
 
-from login import decode_session_key, login_tele68, login_wlb
+from login import decode_session_key, extract_jwt_token, login_tele68, login_wlb
 from vippoint import fetch_vippoint
 
 app = FastAPI(title="ZTGGH LC79 Portal")
@@ -47,10 +47,19 @@ def build_vietnamese_info(entry: Dict[str, Any]) -> Dict[str, Any]:
     ranks = v.get("ranks") if isinstance(v, dict) and isinstance(v.get("ranks"), list) else []
     bonus_list = v.get("bonusAmount") if isinstance(v, dict) and isinstance(v.get("bonusAmount"), list) else []
     ratio_list = v.get("exchangeRatio") if isinstance(v, dict) and isinstance(v.get("exchangeRatio"), list) else []
+    claimed_list = v.get("bonusClaimed") if isinstance(v, dict) and isinstance(v.get("bonusClaimed"), list) else []
 
     cur_threshold = ranks[vip_level - 1] if isinstance(vip_level, int) and 0 < vip_level <= len(ranks) else 0
     next_threshold = ranks[vip_level] if isinstance(vip_level, int) and 0 <= vip_level < len(ranks) else cur_threshold
-    diem_con_thieu = round(max(0, next_threshold - float(vip_point or 0)), 2) if next_threshold else 0
+    diem_con_thieu = round(max(0.0, float(next_threshold) - float(vip_point or 0)), 2) if next_threshold else 0.0
+
+    jwt_tok = extract_jwt_token(w)
+    at_tok = (
+        (w.get("remoteLoginResp", {}) if isinstance(w, dict) else {}).get("accessToken")
+        or t.get("accessToken")
+        or s.get("accessToken")
+        or ""
+    )
 
     return {
         "thanh_cong": True,
@@ -58,18 +67,17 @@ def build_vietnamese_info(entry: Dict[str, Any]) -> Dict[str, Any]:
         "ten_dang_nhap": entry.get("username"),
         "ten_nhan_vat": s.get("nickname") or entry.get("username"),
         "so_du_vin": s.get("vinTotal", 0),
-        "so_du_xu": s.get("xuTotal", 0),
         "cap_do_vip": vip_level,
-        "diem_vip": round(float(vip_point or 0), 2),
+        "diem_vip": round(float(vip_point or 0), 5),
         "diem_vip_tich_luy": s.get("vippointSave", 0),
-        "diem_quy_doi": round(float(v.get("pointExchangeable", 0) or 0), 4) if isinstance(v, dict) else 0,
+        "diem_quy_doi": round(float(v.get("pointExchangeable", 0) or 0), 5) if isinstance(v, dict) else 0,
         "moc_vip_hien_tai": cur_threshold,
         "moc_vip_ke_tiep": next_threshold,
         "diem_can_len_vip": diem_con_thieu,
         "thuong_vip_hien_tai": bonus_list[vip_level - 1] if isinstance(vip_level, int) and 0 < vip_level <= len(bonus_list) else 0,
         "thuong_vip_ke_tiep": bonus_list[vip_level] if isinstance(vip_level, int) and 0 <= vip_level < len(bonus_list) else 0,
         "ty_le_quy_doi": ratio_list[vip_level - 1] if isinstance(vip_level, int) and 0 < vip_level <= len(ratio_list) else 0,
-        "vong_quay_may_man": s.get("luckyRotate", 0),
+        "da_nhan_thuong_vip": claimed_list,
         "ngay_tao_tai_khoan": s.get("createTime") or "",
         "dia_chi_ip": s.get("ipAddress") or "",
         "so_dien_thoai": s.get("phoneNo") or "Chưa liên kết",
@@ -77,8 +85,8 @@ def build_vietnamese_info(entry: Dict[str, Any]) -> Dict[str, Any]:
         "bao_mat_sdt": s.get("mobileSecure", 0),
         "bao_mat_app": s.get("appSecure", 0),
         "ma_dai_ly": s.get("daiLy", 0),
-        "access_token": t.get("accessToken") or "",
-        "jwt_token": w.get("token") or "",
+        "access_token": at_tok,
+        "jwt_token": jwt_tok,
     }
 
 
@@ -111,6 +119,12 @@ async def execute_login_flow(
 
     session = decode_session_key(tele68_data.get("sessionKey", "")) or {}
     nick_name = session.get("nickname") or username
+    at_token = (
+        at.strip()
+        or tele68_data.get("accessToken")
+        or session.get("accessToken")
+        or ""
+    )
 
     wlb_auth = None
     vippoint_data = None
@@ -121,20 +135,19 @@ async def execute_login_flow(
             cp=cp,
             cl=cl,
             pf=pf,
-            at=at,
+            at=at_token,
         )
     except Exception:
         wlb_auth = None
 
-    if wlb_auth and wlb_auth.get("token"):
-        at_token = (
-            wlb_auth.get("remoteLoginResp", {}).get("accessToken")
-            or tele68_data.get("accessToken")
-            or ""
-        )
+    jwt_tok = extract_jwt_token(wlb_auth)
+    if isinstance(wlb_auth, dict) and isinstance(wlb_auth.get("remoteLoginResp"), dict):
+        at_token = wlb_auth["remoteLoginResp"].get("accessToken") or at_token
+
+    if jwt_tok:
         try:
             vippoint_data = await fetch_vippoint(
-                jwt_token=wlb_auth["token"],
+                jwt_token=jwt_tok,
                 access_token=at_token,
                 cp=cp,
                 cl=cl,

@@ -2,6 +2,7 @@ from typing import Any, Dict, Optional
 import httpx
 
 API_WLB = "https://wlb.tele68.com"
+IOS_USER_AGENT = "Brothers/0 CFNetwork/3896.100.1.2.1 Darwin/27.0.0"
 
 
 async def fetch_vippoint(
@@ -11,21 +12,34 @@ async def fetch_vippoint(
     cl: str = "R",
     pf: str = "ios",
 ) -> Optional[Dict[str, Any]]:
-    if not jwt_token:
+    token = (jwt_token or "").strip()
+    if token.lower().startswith("bearer "):
+        token = token[7:].strip()
+    if not token:
         return None
+
     params = {
-        "cp": cp.strip() or "R",
-        "cl": cl.strip() or "R",
-        "pf": pf.strip() or "ios",
-        "at": access_token.strip(),
+        "cp": (cp or "R").strip(),
+        "cl": (cl or "R").strip(),
+        "pf": (pf or "ios").strip(),
+        "at": (access_token or "").strip(),
     }
     url = f"{API_WLB}/v1/lobby/vippoint"
     headers = {
-        "Authorization": f"Bearer {jwt_token}",
+        "Host": "wlb.tele68.com",
+        "Content-Type": "application/json",
+        "User-Agent": IOS_USER_AGENT,
+        "Connection": "keep-alive",
         "Accept": "*/*",
+        "Accept-Language": "vi-VN,vi;q=0.9",
+        "Authorization": f"Bearer {token}",
+        "Cache-Control": "no-cache",
     }
     async with httpx.AsyncClient(timeout=15.0, follow_redirects=True) as client:
         resp = await client.get(url, params=params, headers=headers)
         if resp.status_code == 200:
-            return resp.json()
+            data = resp.json()
+            if isinstance(data, dict) and isinstance(data.get("data"), dict) and "point" not in data:
+                return data["data"]
+            return data
     return None

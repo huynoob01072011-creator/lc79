@@ -21,7 +21,6 @@
       --text: #f6f3ec;
       --muted: #9f998d;
       --ok: #34d399;
-      --err: #f87171;
       --font: "Be Vietnam Pro", -apple-system, BlinkMacSystemFont, sans-serif;
       --mono: "JetBrains Mono", ui-monospace, monospace;
     }
@@ -43,23 +42,13 @@
       padding-bottom: calc(76px + env(safe-area-inset-bottom));
     }
 
-    .wrap {
-      width: 100%;
-      max-width: 460px;
-      margin: 0 auto;
-      padding: 12px 12px 18px;
-    }
+    .wrap { width: 100%; max-width: 460px; margin: 0 auto; padding: 12px 12px 18px; }
 
     .top-bar {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 10px 12px;
-      border-radius: 16px;
-      background: rgba(17, 17, 21, 0.88);
-      border: 1px solid var(--line);
-      backdrop-filter: blur(12px);
-      margin-bottom: 10px;
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 10px 12px; border-radius: 16px;
+      background: rgba(17, 17, 21, 0.88); border: 1px solid var(--line);
+      backdrop-filter: blur(12px); margin-bottom: 10px;
     }
     .brand { display: flex; align-items: center; gap: 9px; }
     .brand svg { width: 28px; height: 28px; flex-shrink: 0; }
@@ -71,12 +60,8 @@
     }
 
     .card {
-      background: var(--card);
-      border: 1px solid var(--line);
-      border-radius: 18px;
-      padding: 14px;
-      margin-bottom: 10px;
-      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.35);
+      background: var(--card); border: 1px solid var(--line); border-radius: 18px;
+      padding: 14px; margin-bottom: 10px; box-shadow: 0 12px 30px rgba(0, 0, 0, 0.35);
     }
     .card-gold {
       background: linear-gradient(155deg, rgba(212, 175, 55, 0.12), rgba(17, 17, 21, 0.96) 65%);
@@ -102,7 +87,6 @@
       width: 100%; height: 42px; margin-top: 12px; border: none; border-radius: 12px;
       background: linear-gradient(135deg, var(--gold-hi), var(--gold));
       color: #151108; font-size: 13.5px; font-weight: 700; cursor: pointer;
-      display: inline-flex; align-items: center; justify-content: center; gap: 7px;
     }
     .btn-ghost {
       height: 32px; padding: 0 10px; border-radius: 9px; border: 1px solid var(--line);
@@ -217,19 +201,20 @@
           </div>
           <div id="vipBarWrap" class="hidden" style="margin-top:10px;">
             <div class="row-between" style="font-size:11px;color:var(--muted);">
-              <span>VIP <b id="vipCur" style="color:var(--gold-hi);">0</b></span>
+              <span>VIP <b id="vipCur" style="color:var(--gold-hi);">0</b> &rarr; <b id="vipNext">1</b></span>
               <span id="vipMeta">0 / 0</span>
             </div>
             <div class="bar"><i id="vipFill" style="width:0%"></i></div>
+            <div class="p-sm" id="vipRemain">Còn thiếu: 0 điểm</div>
           </div>
         </div>
 
         <div class="card">
           <div class="grid-2">
             <div class="stat gold"><div class="stat-k">Số dư Vin</div><div id="accVin" class="stat-v">0</div></div>
-            <div class="stat"><div class="stat-k">Số dư Xu</div><div id="accXu" class="stat-v">0</div></div>
             <div class="stat"><div class="stat-k">Điểm VIP</div><div id="accPoint" class="stat-v">0</div></div>
-            <div class="stat"><div class="stat-k">Vòng quay</div><div id="accLucky" class="stat-v">0</div></div>
+            <div class="stat"><div class="stat-k">Điểm quy đổi</div><div id="accExchange" class="stat-v">0</div></div>
+            <div class="stat"><div class="stat-k">Thưởng VIP hiện tại</div><div id="accBonus" class="stat-v">0</div></div>
           </div>
           <div class="field">
             <div class="row-between">
@@ -296,7 +281,7 @@
         <div class="field">
           <span class="label">2. Thông tin (JSON 1 dòng tiếng Việt)</span>
           <div class="mono-box"><span class="badge-get">GET</span><span id="docInfo">/api/infomation?apikey=ztggh-apikey-...</span></div>
-          <div class="mono-box">{"thanh_cong":true,"apikey":"ztggh-apikey-...","ten_dang_nhap":"demo","so_du_vin":25,"cap_do_vip":6,"diem_vip":1590.86}</div>
+          <div class="mono-box">{"thanh_cong":true,"apikey":"ztggh-apikey-...","ten_dang_nhap":"demo","so_du_vin":25,"cap_do_vip":6,"diem_vip":1590.86256,"diem_can_len_vip":3409.14}</div>
         </div>
       </div>
     </section>
@@ -360,7 +345,7 @@
         catch { toast("Không thể sao chép"); }
       }
 
-      const fmt = (n) => new Intl.NumberFormat("vi-VN").format(Number(n) || 0);
+      const fmt = (n, maxFrac = 2) => new Intl.NumberFormat("vi-VN", { maximumFractionDigits: maxFrac }).format(Number(n) || 0);
 
       const tabIds = ["tabHome", "tabDeposit", "tabService", "tabApiKey", "tabDocs"];
       document.querySelectorAll(".nav-btn").forEach((btn) => {
@@ -377,12 +362,14 @@
         const pt = Number(v.point || 0);
         const lv = Number(v.level || 0);
         const ranks = Array.isArray(v.ranks) ? v.ranks : [];
-        const cur = ranks[lv - 1] ?? 0;
-        const nxt = ranks[lv] ?? ranks[ranks.length - 1] ?? cur;
+        const cur = ranks[lv] ?? 0;
+        const nxt = ranks[lv + 1] ?? ranks[ranks.length - 1] ?? cur;
         const pct = nxt > cur ? Math.max(0, Math.min(100, ((pt - cur) / (nxt - cur)) * 100)) : 100;
         $("vipCur").textContent = String(lv);
-        $("vipMeta").textContent = `${fmt(pt)} / ${fmt(nxt)}`;
+        $("vipNext").textContent = lv + 1 < ranks.length ? String(lv + 1) : "MAX";
+        $("vipMeta").textContent = `${fmt(pt, 2)} / ${fmt(nxt, 0)}`;
         $("vipFill").style.width = `${pct}%`;
+        $("vipRemain").textContent = `Còn thiếu: ${fmt(Math.max(0, nxt - pt), 2)} điểm`;
       }
 
       async function doLogin() {
@@ -414,18 +401,22 @@
           apiKey = d.apiKey || "";
           const s = d.decodedSession || {};
           const t = d.tele68 || {};
+          const v = d.vippoint || {};
+          const lv = Number(v.level ?? t.curLevel ?? 0);
+          const bonuses = Array.isArray(v.bonusAmount) ? v.bonusAmount : [];
+
           $("accNick").textContent = s.nickname || username;
-          $("accVip").textContent = String(d.vippoint?.level ?? t.curLevel ?? 0);
+          $("accVip").textContent = String(lv);
           $("accCreated").textContent = s.createTime || "—";
-          $("accVin").textContent = fmt(s.vinTotal);
-          $("accXu").textContent = fmt(s.xuTotal);
-          $("accPoint").textContent = fmt(d.vippoint?.point ?? s.vippoint ?? 0);
-          $("accLucky").textContent = fmt(s.luckyRotate);
+          $("accVin").textContent = fmt(s.vinTotal, 0);
+          $("accPoint").textContent = fmt(v.point ?? s.vippoint ?? 0, 2);
+          $("accExchange").textContent = fmt(v.pointExchangeable ?? 0, 4);
+          $("accBonus").textContent = fmt(bonuses[lv] ?? 0, 0);
           $("accKey").textContent = apiKey;
           $("panelKey").textContent = apiKey;
           $("panelInfoUrl").textContent = `${origin}/api/infomation?apikey=${apiKey}`;
           $("docInfo").textContent = `${origin}/api/infomation?apikey=${apiKey}`;
-          renderVip(d.vippoint);
+          renderVip(v);
           $("loginBox").classList.add("hidden");
           $("accountBox").classList.remove("hidden");
           toast("Đăng nhập thành công");
