@@ -1,0 +1,563 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no" />
+  <title>ZTGGH LC79 — Đăng nhập hệ thống</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 44 44'%3E%3Cpath d='M22 2.5L39 12.25V31.75L22 41.5L5 31.75V12.25L22 2.5Z' fill='%23121215' stroke='%23d4af37' stroke-width='2.5'/%3E%3Cpath d='M22 12L29 22L22 32L15 22L22 12Z' fill='%23d4af37'/%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0a0a0c;
+      --bg-elevated: #121215;
+      --bg-recessed: #0d0d10;
+      --border: rgba(255, 255, 255, 0.08);
+      --border-strong: rgba(255, 255, 255, 0.14);
+      --gold: #d4af37;
+      --gold-bright: #ebd07c;
+      --gold-deep: #a3821c;
+      --gold-soft: rgba(212, 175, 55, 0.12);
+      --gold-border: rgba(212, 175, 55, 0.34);
+      --text: #f5f2eb;
+      --text-secondary: #a8a296;
+      --text-muted: #6f6a60;
+      --success: #4ade80;
+      --success-bg: rgba(74, 222, 128, 0.1);
+      --warning: #fbbf24;
+      --warning-bg: rgba(251, 191, 36, 0.1);
+      --danger: #f87171;
+      --danger-bg: rgba(248, 113, 113, 0.1);
+      --radius-lg: 20px;
+      --radius-md: 12px;
+      --radius-sm: 8px;
+      --font-sans: "Be Vietnam Pro", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --shadow-card: 0 30px 80px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+      --transition: 200ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { min-height: 100%; touch-action: pan-x pan-y; overscroll-behavior: none; }
+    body {
+      font-family: var(--font-sans);
+      background-color: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+      position: relative;
+      overflow-x: hidden;
+    }
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 0;
+      background:
+        radial-gradient(ellipse 75% 50% at 50% -10%, rgba(212, 175, 55, 0.13), transparent 70%),
+        radial-gradient(ellipse 50% 45% at 90% 100%, rgba(163, 130, 28, 0.07), transparent 65%);
+    }
+    button, input, select, textarea { font-family: inherit; font-size: inherit; color: inherit; }
+    .app-shell {
+      position: relative;
+      z-index: 1;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 28px 20px;
+    }
+    .hidden { display: none !important; }
+    .login-stage {
+      width: 100%;
+      max-width: 920px;
+      display: grid;
+      grid-template-columns: minmax(0, 1.02fr) minmax(0, 1fr);
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-card);
+      overflow: hidden;
+    }
+    .brand-panel {
+      position: relative;
+      padding: 48px 44px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      border-right: 1px solid var(--border);
+      background: linear-gradient(155deg, rgba(212, 175, 55, 0.08) 0%, rgba(18, 18, 21, 0) 58%), #0f0f12;
+      overflow: hidden;
+    }
+    .logo-lockup { display: flex; align-items: center; gap: 14px; }
+    .logo-mark { width: 44px; height: 44px; flex-shrink: 0; }
+    .logo-name { font-size: 16px; font-weight: 700; letter-spacing: 0.16em; }
+    .logo-sub { font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--gold); margin-top: 4px; display: block; }
+    .brand-copy { margin: 44px 0 36px; }
+    .brand-copy h1 { font-size: 32px; font-weight: 700; line-height: 1.22; letter-spacing: -0.025em; }
+    .brand-copy p { margin-top: 14px; font-size: 14px; color: var(--text-secondary); max-width: 340px; }
+    .feature-list { list-style: none; display: flex; flex-direction: column; gap: 14px; }
+    .feature-list li { display: flex; align-items: center; gap: 12px; font-size: 13px; color: var(--text-secondary); }
+    .feature-icon {
+      width: 28px; height: 28px; border-radius: 8px;
+      background: rgba(212, 175, 55, 0.08); border: 1px solid rgba(212, 175, 55, 0.2);
+      display: flex; align-items: center; justify-content: center; color: var(--gold); flex-shrink: 0;
+    }
+    .brand-footer {
+      margin-top: 40px; padding-top: 18px; border-top: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between; font-size: 12px; color: var(--text-muted);
+    }
+    .endpoint-chip { font-family: var(--font-mono); font-size: 11px; color: var(--text-secondary); }
+    .form-panel { padding: 46px 42px; display: flex; flex-direction: column; justify-content: center; min-width: 0; }
+    .form-header { margin-bottom: 28px; }
+    .form-header h2 { font-size: 22px; font-weight: 600; }
+    .form-header p { margin-top: 6px; font-size: 13.5px; color: var(--text-secondary); }
+    .field { margin-bottom: 18px; }
+    .field-label-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; gap: 8px; }
+    .field label { font-size: 12.5px; font-weight: 500; color: var(--text-secondary); }
+    .input-wrap { position: relative; display: flex; align-items: center; }
+    .input-icon { position: absolute; left: 14px; color: var(--text-muted); pointer-events: none; display: flex; }
+    .text-input {
+      width: 100%; height: 46px; padding: 0 14px 0 42px;
+      background: var(--bg-recessed); border: 1px solid var(--border); border-radius: var(--radius-md);
+      font-size: 14px; outline: none; transition: border-color var(--transition), box-shadow var(--transition);
+    }
+    .text-input.has-action { padding-right: 44px; }
+    .text-input.no-icon { padding-left: 12px; height: 38px; font-size: 13px; }
+    .text-input:focus { border-color: rgba(212, 175, 55, 0.6); box-shadow: 0 0 0 3px rgba(212, 175, 55, 0.14); }
+    .icon-btn {
+      position: absolute; right: 8px; width: 32px; height: 32px; border: none; background: transparent;
+      color: var(--text-muted); border-radius: 8px; cursor: pointer; display: flex; align-items: center; justify-content: center;
+    }
+    .icon-btn:hover { color: var(--text); background: rgba(255, 255, 255, 0.06); }
+    .hash-strip {
+      margin-top: 8px; display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 8px 11px; background: rgba(255, 255, 255, 0.025); border: 1px solid var(--border); border-radius: var(--radius-sm);
+    }
+    .hash-label { font-size: 11px; font-weight: 500; color: var(--gold); white-space: nowrap; }
+    .hash-value { font-family: var(--font-mono); font-size: 11px; color: var(--text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; text-align: right; }
+    .mini-btn { border: none; background: transparent; color: var(--text-muted); cursor: pointer; font-size: 11px; padding: 3px 6px; border-radius: 5px; }
+    .mini-btn:hover { color: var(--text); background: rgba(255, 255, 255, 0.07); }
+    .options-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 6px 0 20px; flex-wrap: wrap; }
+    .checkbox-label { display: inline-flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--text-secondary); cursor: pointer; }
+    .text-toggle-btn { border: none; background: none; color: var(--text-secondary); font-size: 12.5px; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; }
+    .text-toggle-btn:hover { color: var(--gold-bright); }
+    .config-drawer { margin-bottom: 18px; padding: 14px; background: var(--bg-recessed); border: 1px solid var(--border); border-radius: var(--radius-md); }
+    .config-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+    .config-grid label { display: block; font-size: 11px; color: var(--text-muted); margin-bottom: 5px; font-family: var(--font-mono); }
+    .alert { margin-bottom: 18px; padding: 12px 14px; border-radius: var(--radius-md); font-size: 13px; border: 1px solid transparent; }
+    .alert-error { background: var(--danger-bg); border-color: rgba(248, 113, 113, 0.25); color: #fecaca; }
+    .alert-title { font-weight: 600; margin-bottom: 3px; }
+    .btn-primary {
+      width: 100%; height: 48px; border: none; border-radius: var(--radius-md);
+      background: linear-gradient(135deg, var(--gold-bright) 0%, var(--gold) 55%, #b99324 100%);
+      color: #14110a; font-size: 14.5px; font-weight: 700; cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center; gap: 9px;
+      box-shadow: 0 8px 24px rgba(212, 175, 55, 0.22);
+    }
+    .btn-primary:disabled { opacity: 0.65; cursor: not-allowed; }
+    .btn-secondary {
+      height: 38px; padding: 0 14px; border: 1px solid var(--border-strong); border-radius: var(--radius-sm);
+      background: rgba(255, 255, 255, 0.03); color: var(--text); font-size: 12.5px; font-weight: 500;
+      cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+    }
+    .btn-secondary:hover:not(:disabled) { background: rgba(255, 255, 255, 0.07); }
+    .btn-danger-outline { border-color: rgba(248, 113, 113, 0.3); color: #fca5a5; }
+    .spinner { width: 16px; height: 16px; border: 2px solid rgba(20, 17, 10, 0.28); border-top-color: #14110a; border-radius: 50%; animation: spin 680ms linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .account-stage {
+      width: 100%; max-width: 960px; background: var(--bg-elevated);
+      border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: var(--shadow-card); overflow: hidden;
+    }
+    .account-topbar { display: flex; align-items: center; justify-content: space-between; padding: 18px 28px; border-bottom: 1px solid var(--border); background: #0f0f12; flex-wrap: wrap; gap: 12px; }
+    .status-tag { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 500; padding: 4px 10px; border-radius: 999px; background: var(--success-bg); color: var(--success); border: 1px solid rgba(74, 222, 128, 0.25); }
+    .status-dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+    .account-body { padding: 28px; display: flex; flex-direction: column; gap: 24px; }
+    .profile-hero { display: flex; align-items: center; justify-content: space-between; gap: 20px; flex-wrap: wrap; padding-bottom: 24px; border-bottom: 1px solid var(--border); }
+    .profile-identity { display: flex; align-items: center; gap: 18px; }
+    .avatar-circle {
+      width: 68px; height: 68px; border-radius: 18px;
+      background: linear-gradient(145deg, rgba(212, 175, 55, 0.26), rgba(212, 175, 55, 0.06));
+      border: 1px solid rgba(212, 175, 55, 0.35); display: flex; align-items: center; justify-content: center;
+      font-size: 24px; font-weight: 700; color: var(--gold-bright); position: relative;
+    }
+    .avatar-idx { position: absolute; bottom: -5px; right: -5px; font-family: var(--font-mono); font-size: 10px; padding: 2px 6px; border-radius: 6px; background: #1a1a1f; border: 1px solid var(--border-strong); }
+    .profile-name { font-size: 24px; font-weight: 700; }
+    .badge-row { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+    .pill { font-size: 11.5px; font-weight: 500; padding: 3px 9px; border-radius: 6px; background: rgba(255, 255, 255, 0.05); border: 1px solid var(--border); color: var(--text-secondary); }
+    .pill.gold { background: var(--gold-soft); border-color: var(--gold-border); color: var(--gold-bright); }
+    .vip-progress-section { padding: 20px; background: linear-gradient(155deg, rgba(212, 175, 55, 0.07) 0%, #0d0d10 75%); border: 1px solid rgba(212, 175, 55, 0.22); border-radius: var(--radius-md); }
+    .vip-seekbar { position: relative; height: 10px; background: var(--bg-recessed); border: 1px solid var(--border); border-radius: 999px; margin: 14px 0 12px; }
+    .vip-seekbar-fill { position: absolute; left: 0; top: 0; bottom: 0; background: linear-gradient(90deg, var(--gold-deep), var(--gold), var(--gold-bright)); border-radius: 999px; }
+    .vip-seekbar-thumb { position: absolute; top: 50%; width: 20px; height: 20px; background: var(--gold-bright); border: 2px solid #0a0a0c; border-radius: 50%; transform: translate(-50%, -50%); }
+    .vip-info-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; padding-top: 14px; border-top: 1px solid var(--border); }
+    .vip-info-item .lbl { font-size: 10.5px; color: var(--text-muted); text-transform: uppercase; display: block; }
+    .vip-info-item .val { font-size: 13px; font-weight: 600; font-family: var(--font-mono); }
+    .metrics-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+    .metric-card { padding: 18px 20px; background: var(--bg-recessed); border: 1px solid var(--border); border-radius: var(--radius-md); }
+    .metric-card.featured { background: linear-gradient(155deg, rgba(212, 175, 55, 0.09) 0%, #0d0d10 75%); border-color: rgba(212, 175, 55, 0.25); }
+    .metric-label { font-size: 12px; color: var(--text-secondary); display: block; }
+    .metric-value { font-size: 24px; font-weight: 700; display: block; margin: 4px 0; }
+    .metric-card.featured .metric-value { color: var(--gold-bright); }
+    .metric-sub { font-size: 11.5px; color: var(--text-muted); }
+    .details-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+    .detail-group h3 { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.1em; color: var(--gold); margin-bottom: 12px; }
+    .detail-row { display: flex; justify-content: space-between; padding: 11px 0; border-bottom: 1px solid var(--border); font-size: 13.5px; }
+    .detail-key { color: var(--text-secondary); }
+    .detail-val { font-weight: 500; font-family: var(--font-mono); font-size: 12.5px; }
+    .token-row { display: flex; align-items: center; gap: 10px; padding: 10px 14px; background: var(--bg-recessed); border: 1px solid var(--border); border-radius: var(--radius-md); margin-bottom: 8px; }
+    .token-name { font-family: var(--font-mono); font-size: 11.5px; color: var(--gold); min-width: 96px; }
+    .token-val { font-family: var(--font-mono); font-size: 12px; color: var(--text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
+    .json-viewer { background: var(--bg-recessed); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 16px; font-family: var(--font-mono); font-size: 12px; max-height: 290px; overflow: auto; white-space: pre; }
+    .toast {
+      position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%) translateY(16px); z-index: 80;
+      padding: 10px 18px; background: #1b1b20; border: 1px solid var(--gold-border); color: var(--text);
+      font-size: 13px; border-radius: 999px; opacity: 0; pointer-events: none; transition: all 200ms ease;
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+    .page-footer { margin-top: 22px; font-size: 12px; color: var(--text-muted); text-align: center; }
+
+    @media (max-width: 840px) {
+      .login-stage { grid-template-columns: 1fr; max-width: 460px; }
+      .brand-panel { border-right: none; border-bottom: 1px solid var(--border); padding: 28px; }
+      .feature-list, .brand-footer { display: none; }
+      .metrics-grid, .vip-info-grid { grid-template-columns: repeat(2, 1fr); }
+      .details-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <main class="app-shell">
+    <section id="loginView" class="login-stage">
+      <aside class="brand-panel">
+        <div>
+          <div class="logo-lockup">
+            <svg class="logo-mark" viewBox="0 0 44 44" fill="none">
+              <path d="M22 2.5L39 12.25V31.75L22 41.5L5 31.75V12.25L22 2.5Z" stroke="#D4AF37" stroke-width="1.8" fill="rgba(212,175,55,0.08)" />
+              <path d="M22 9.5L31.5 22L22 34.5L12.5 22L22 9.5Z" stroke="#D4AF37" stroke-width="1.6" />
+              <path d="M22 16L26 22L22 28L18 22L22 16Z" fill="#D4AF37" />
+            </svg>
+            <div>
+              <span class="logo-name">ZTGGH LC79</span>
+              <span class="logo-sub">Account Portal</span>
+            </div>
+          </div>
+          <div class="brand-copy">
+            <h1>Đăng nhập &amp; kiểm tra tài khoản LC79.</h1>
+            <p>Kết nối qua Python Backend (main.py, login.py, vippoint.py) — không bị chặn CORS, tự động mã hóa MD5 và lấy điểm VIP thời gian thực.</p>
+          </div>
+          <ul class="feature-list">
+            <li><span class="feature-icon">1</span><span>Backend tách module: login.py &amp; vippoint.py</span></li>
+            <li><span class="feature-icon">2</span><span>Chuỗi 3 bước: tele68 &rarr; wlb auth (JWT) &rarr; vippoint</span></li>
+            <li><span class="feature-icon">3</span><span>Khóa phóng to giao diện (no-zoom)</span></li>
+          </ul>
+        </div>
+        <div class="brand-footer">
+          <span>Backend API</span>
+          <span class="endpoint-chip">/api/login &middot; /api/vippoint</span>
+        </div>
+      </aside>
+
+      <div class="form-panel">
+        <div class="form-header">
+          <h2>Đăng nhập tài khoản</h2>
+          <p>Nhập tên đăng nhập và mật khẩu để kết nối hệ thống.</p>
+        </div>
+
+        <div id="alertBox" class="alert alert-error hidden">
+          <div id="alertTitle" class="alert-title">Không thể đăng nhập</div>
+          <div id="alertMessage"></div>
+        </div>
+
+        <form id="loginForm" novalidate autocomplete="off">
+          <div class="field">
+            <div class="field-label-row"><label for="username">Tên đăng nhập (un)</label></div>
+            <div class="input-wrap">
+              <span class="input-icon">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7"/></svg>
+              </span>
+              <input id="username" type="text" class="text-input" placeholder="Ví dụ: HuyDaiXuLc79" required />
+            </div>
+          </div>
+
+          <div class="field">
+            <div class="field-label-row">
+              <label for="password">Mật khẩu (MD5)</label>
+              <label class="checkbox-label"><input type="checkbox" id="rawMd5Toggle" /><span>Đã là MD5</span></label>
+            </div>
+            <div class="input-wrap">
+              <span class="input-icon">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="11" width="18" height="10" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+              </span>
+              <input id="password" type="password" class="text-input has-action" placeholder="Nhập mật khẩu..." required />
+              <button type="button" id="togglePasswordBtn" class="icon-btn">👁</button>
+            </div>
+          </div>
+
+          <div class="options-row">
+            <label class="checkbox-label"><input type="checkbox" id="rememberUser" checked /><span>Ghi nhớ tên tài khoản</span></label>
+            <button type="button" id="toggleConfigBtn" class="text-toggle-btn">Tham số API ▾</button>
+          </div>
+
+          <div id="configDrawer" class="config-drawer hidden">
+            <div class="config-grid">
+              <div><label for="paramCp">cp</label><input id="paramCp" type="text" class="text-input no-icon" value="R" /></div>
+              <div><label for="paramCl">cl</label><input id="paramCl" type="text" class="text-input no-icon" value="R" /></div>
+              <div><label for="paramPf">pf</label><select id="paramPf" class="text-input no-icon"><option value="ios" selected>ios</option><option value="android">android</option><option value="web">web</option></select></div>
+              <div><label for="paramAt">at</label><input id="paramAt" type="text" class="text-input no-icon" placeholder="trống" /></div>
+            </div>
+          </div>
+
+          <button type="submit" id="submitBtn" class="btn-primary">
+            <span id="submitBtnText">Đăng nhập hệ thống</span>
+            <span id="submitSpinner" class="spinner hidden"></span>
+          </button>
+        </form>
+      </div>
+    </section>
+
+    <section id="accountView" class="account-stage hidden">
+      <header class="account-topbar">
+        <div style="display:flex;align-items:center;gap:12px;">
+          <span class="logo-name">ZTGGH LC79</span>
+          <span class="status-tag"><span class="status-dot"></span>Đã kết nối qua Backend</span>
+        </div>
+        <div style="display:flex;gap:8px;">
+          <button type="button" id="refreshBtn" class="btn-secondary">Làm mới</button>
+          <button type="button" id="logoutBtn" class="btn-secondary btn-danger-outline">Đăng xuất</button>
+        </div>
+      </header>
+      <div class="account-body">
+        <div class="profile-hero">
+          <div class="profile-identity">
+            <div class="avatar-circle"><span id="accInitial">H</span><span id="accAvatarId" class="avatar-idx">#0</span></div>
+            <div>
+              <h2 id="accNickname" class="profile-name">—</h2>
+              <div class="badge-row">
+                <span id="accLevelBadge" class="pill gold">LV 0</span>
+                <span id="accCertBadge" class="pill">Chưa xác thực</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div id="vipProgressSection" class="vip-progress-section hidden">
+          <div style="display:flex;justify-content:space-between;align-items:flex-end;">
+            <div><span class="lbl" style="font-size:11px;color:var(--text-muted);">VIP HIỆN TẠI</span><div id="vipNowValue" style="font-size:22px;font-weight:700;color:var(--gold-bright);">VIP 0</div></div>
+            <div style="text-align:right;"><span class="lbl" style="font-size:11px;color:var(--text-muted);">KẾ TIẾP</span><div id="vipNextValue" style="font-size:16px;font-weight:600;">VIP 1</div></div>
+          </div>
+          <div class="vip-seekbar">
+            <div id="vipSeekFill" class="vip-seekbar-fill" style="width:0%"></div>
+            <div id="vipSeekThumb" class="vip-seekbar-thumb" style="left:0%"></div>
+          </div>
+          <div style="display:flex;justify-content:space-between;font-size:12px;font-family:var(--font-mono);margin-bottom:14px;">
+            <span><b id="vipPointNow" style="color:var(--gold-bright);">0</b> / <span id="vipPointTarget">0</span> điểm</span>
+            <span id="vipPointRemain">Còn thiếu: 0 điểm</span>
+          </div>
+          <div class="vip-info-grid">
+            <div class="vip-info-item"><span class="lbl">Điểm quy đổi</span><span id="vipPointExchange" class="val" style="color:var(--gold-bright);">0</span></div>
+            <div class="vip-info-item"><span class="lbl">Thưởng hiện tại</span><span id="vipBonusCurrent" class="val">0</span></div>
+            <div class="vip-info-item"><span class="lbl">Thưởng kế tiếp</span><span id="vipBonusNext" class="val" style="color:var(--gold-bright);">0</span></div>
+            <div class="vip-info-item"><span class="lbl">Tỷ lệ quy đổi</span><span id="vipExchangeRatio" class="val">0</span></div>
+          </div>
+        </div>
+
+        <div class="metrics-grid">
+          <div class="metric-card featured"><span class="metric-label">Số dư Vin</span><span id="accVinTotal" class="metric-value">0</span><span class="metric-sub">Tài khoản chính</span></div>
+          <div class="metric-card"><span class="metric-label">Số dư Xu</span><span id="accXuTotal" class="metric-value">0</span><span class="metric-sub">Tiền xu giải trí</span></div>
+          <div class="metric-card"><span class="metric-label">Điểm VIP</span><span id="accVipPoint" class="metric-value">0</span><span id="accVipSave" class="metric-sub">Tích lũy: 0</span></div>
+          <div class="metric-card"><span class="metric-label">Vòng quay may mắn</span><span id="accLuckyRotate" class="metric-value">0</span><span class="metric-sub">Lượt quay khả dụng</span></div>
+        </div>
+
+        <div class="details-grid">
+          <div class="detail-group">
+            <h3>Thông tin tài khoản</h3>
+            <div class="detail-row"><span class="detail-key">Ngày tạo</span><span id="accCreateTime" class="detail-val">—</span></div>
+            <div class="detail-row"><span class="detail-key">Địa chỉ IP</span><span id="accIpAddress" class="detail-val">—</span></div>
+            <div class="detail-row"><span class="detail-key">Số điện thoại</span><span id="accPhoneNo" class="detail-val">—</span></div>
+          </div>
+          <div class="detail-group">
+            <h3>Bảo mật &amp; Phiên</h3>
+            <div class="detail-row"><span class="detail-key">Chứng thực</span><span id="accCertificateVal" class="detail-val">—</span></div>
+            <div class="detail-row"><span class="detail-key">Bảo mật SĐT</span><span id="accMobileSecure" class="detail-val">—</span></div>
+            <div class="detail-row"><span class="detail-key">errorCode</span><span id="accMetaCode" class="detail-val">—</span></div>
+          </div>
+        </div>
+
+        <div>
+          <div class="token-row"><span class="token-name">accessToken</span><span id="accAccessToken" class="token-val">—</span></div>
+          <div class="token-row"><span class="token-name">jwtToken</span><span id="accJwtToken" class="token-val">—</span></div>
+          <pre id="jsonViewer" class="json-viewer"></pre>
+        </div>
+      </div>
+    </section>
+
+    <footer class="page-footer">ZTGGH LC79 &middot; Powered by FastAPI Backend</footer>
+  </main>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    (() => {
+      "use strict";
+
+      // Ngăn phóng to bằng Ctrl+Scroll, phím tắt Ctrl +/-/0 và cử chỉ pinch trên di động
+      document.addEventListener("wheel", (e) => { if (e.ctrlKey) e.preventDefault(); }, { passive: false });
+      document.addEventListener("keydown", (e) => {
+        if ((e.ctrlKey || e.metaKey) && ["+", "-", "=", "0"].includes(e.key)) e.preventDefault();
+      });
+      document.addEventListener("gesturestart", (e) => e.preventDefault());
+      document.addEventListener("gesturechange", (e) => e.preventDefault());
+      document.addEventListener("gestureend", (e) => e.preventDefault());
+
+      const $ = (id) => document.getElementById(id);
+      const STORAGE_KEY = "ztggh_lc79_last_user";
+      let toastTimer = null;
+
+      function showToast(msg) {
+        const el = $("toast");
+        el.textContent = msg;
+        el.classList.add("show");
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => el.classList.remove("show"), 2200);
+      }
+
+      function formatNumber(n) { return new Intl.NumberFormat("vi-VN").format(Number(n) || 0); }
+      function formatDecimal(n, d = 2) {
+        return new Intl.NumberFormat("vi-VN", { minimumFractionDigits: 0, maximumFractionDigits: d }).format(Number(n) || 0);
+      }
+
+      function setLoading(loading) {
+        $("submitBtn").disabled = loading;
+        $("submitBtnText").textContent = loading ? "Đang xác thực..." : "Đăng nhập hệ thống";
+        $("submitSpinner").classList.toggle("hidden", !loading);
+      }
+
+      function renderVipProgress(vippoint) {
+        const sec = $("vipProgressSection");
+        if (!vippoint || typeof vippoint.level !== "number") { sec.classList.add("hidden"); return; }
+        sec.classList.remove("hidden");
+        const point = Number(vippoint.point || 0);
+        const level = Number(vippoint.level || 0);
+        const ranks = Array.isArray(vippoint.ranks) ? vippoint.ranks : [];
+        const bonus = Array.isArray(vippoint.bonusAmount) ? vippoint.bonusAmount : [];
+        const ratio = Array.isArray(vippoint.exchangeRatio) ? vippoint.exchangeRatio : [];
+        const curT = ranks[level - 1] ?? 0;
+        const nextT = ranks[level] ?? ranks[ranks.length - 1] ?? curT;
+        const pct = nextT > curT ? Math.max(0, Math.min(100, ((point - curT) / (nextT - curT)) * 100)) : 100;
+
+        $("vipNowValue").textContent = `VIP ${level}`;
+        $("vipNextValue").textContent = level < ranks.length ? `VIP ${level + 1}` : "Tối đa";
+        $("vipSeekFill").style.width = `${pct}%`;
+        $("vipSeekThumb").style.left = `${pct}%`;
+        $("vipPointNow").textContent = formatDecimal(point, 2);
+        $("vipPointTarget").textContent = formatNumber(nextT);
+        $("vipPointRemain").textContent = `Còn thiếu: ${formatDecimal(Math.max(0, nextT - point), 2)} điểm`;
+        $("vipPointExchange").textContent = formatDecimal(vippoint.pointExchangeable ?? 0, 4);
+        $("vipBonusCurrent").textContent = formatNumber(bonus[level - 1] ?? 0);
+        $("vipBonusNext").textContent = formatNumber(bonus[level] ?? 0);
+        $("vipExchangeRatio").textContent = formatNumber(ratio[level - 1] ?? 0);
+      }
+
+      async function performLogin() {
+        $("alertBox").classList.add("hidden");
+        const username = $("username").value.trim();
+        const password = $("password").value;
+        if (!username || !password) {
+          $("alertTitle").textContent = "Thiếu thông tin";
+          $("alertMessage").textContent = "Vui lòng nhập đầy đủ tên đăng nhập và mật khẩu.";
+          $("alertBox").classList.remove("hidden");
+          return;
+        }
+        if ($("rememberUser").checked) localStorage.setItem(STORAGE_KEY, username);
+        else localStorage.removeItem(STORAGE_KEY);
+
+        setLoading(true);
+        try {
+          const res = await fetch("/api/login", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              username,
+              password,
+              is_md5: $("rawMd5Toggle").checked,
+              cp: $("paramCp").value.trim() || "R",
+              cl: $("paramCl").value.trim() || "R",
+              pf: $("paramPf").value || "ios",
+              at: $("paramAt").value.trim()
+            })
+          });
+          const data = await res.json();
+          if (!res.ok || !data.success) {
+            const errMsg = data?.detail || data?.tele68?.message || `errorCode: ${data?.tele68?.errorCode ?? "unknown"}`;
+            $("alertTitle").textContent = "Đăng nhập thất bại";
+            $("alertMessage").textContent = errMsg;
+            $("alertBox").classList.remove("hidden");
+            return;
+          }
+
+          const t = data.tele68 || {};
+          const s = data.decodedSession || {};
+          const w = data.wlbAuth || {};
+          const v = data.vippoint || null;
+
+          $("accInitial").textContent = (s.nickname || username).charAt(0).toUpperCase();
+          $("accAvatarId").textContent = `#${s.avatar ?? 0}`;
+          $("accNickname").textContent = s.nickname || username;
+          $("accLevelBadge").textContent = `LV ${t.curLevel ?? 0}`;
+          $("accCertBadge").textContent = s.certificate ? "Đã chứng thực" : "Chưa chứng thực";
+          $("accVinTotal").textContent = formatNumber(s.vinTotal ?? 0);
+          $("accXuTotal").textContent = formatNumber(s.xuTotal ?? 0);
+          $("accVipPoint").textContent = formatDecimal(s.vippoint ?? 0, 2);
+          $("accVipSave").textContent = `Tích lũy: ${formatDecimal(s.vippointSave ?? 0, 2)}`;
+          $("accLuckyRotate").textContent = formatNumber(s.luckyRotate ?? 0);
+          $("accCreateTime").textContent = s.createTime || "—";
+          $("accIpAddress").textContent = s.ipAddress || "—";
+          $("accPhoneNo").textContent = s.phoneNo || "Chưa liên kết";
+          $("accCertificateVal").textContent = s.certificate ? "true" : "false";
+          $("accMobileSecure").textContent = String(s.mobileSecure ?? 0);
+          $("accMetaCode").textContent = String(t.errorCode ?? "—");
+          $("accAccessToken").textContent = t.accessToken || "—";
+          $("accJwtToken").textContent = w.token || "—";
+          $("jsonViewer").textContent = JSON.stringify(data, null, 2);
+
+          renderVipProgress(v);
+          $("loginView").classList.add("hidden");
+          $("accountView").classList.remove("hidden");
+          showToast("Đăng nhập thành công");
+        } catch (err) {
+          $("alertTitle").textContent = "Lỗi kết nối";
+          $("alertMessage").textContent = "Không thể kết nối tới backend main.py.";
+          $("alertBox").classList.remove("hidden");
+        } finally {
+          setLoading(false);
+        }
+      }
+
+      $("loginForm").addEventListener("submit", (e) => { e.preventDefault(); performLogin(); });
+      $("togglePasswordBtn").addEventListener("click", () => {
+        const inp = $("password");
+        inp.type = inp.type === "password" ? "text" : "password";
+      });
+      $("toggleConfigBtn").addEventListener("click", () => $("configDrawer").classList.toggle("hidden"));
+      $("logoutBtn").addEventListener("click", () => {
+        $("accountView").classList.add("hidden");
+        $("loginView").classList.remove("hidden");
+        $("password").value = "";
+        showToast("Đã đăng xuất");
+      });
+      $("refreshBtn").addEventListener("click", performLogin);
+
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (saved) $("username").value = saved;
+      } catch {}
+    })();
+  </script>
+</body>
+</html>
