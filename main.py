@@ -1,1784 +1,3280 @@
-import base64
-import hashlib
-import json
-import secrets
-import requests
-from flask import Flask, Response, jsonify, request
-from flask_cors import CORS
-
-API_VERSION = '2.1'
-
-LOGIN_URL = 'https://apifo88daigia.tele68.com/api'
-AUTH_LOGIN_URL = 'https://wlb.tele68.com/v1/lobby/auth/login?cp=R&cl=R&pf=ios&at='
-VIPPOINT_URL = 'https://wlb.tele68.com/v1/lobby/vippoint'
-GIFTCODE_URL = 'https://gameapi.tele68.com/v1/giftcode/redemption'
-LIST_BANK_URL = 'https://wlb.tele68.com/v1/lobby/payment-info/list-bank/cashout'
-WALLET_USED_URL = 'https://gameapi.tele68.com/v1/payment-app/wallet-used'
-CASHOUT_BANK_URL = 'https://gameapi.tele68.com/v1/payment-app/cash-out/bank'
-CASHIN_BANK_URL = 'https://gameapi.tele68.com/v1/payment-app/cash-in/bank'
-
-DEFAULT_RANKS = [0, 10, 50, 100, 500, 1000, 5000, 15000, 50000]
-
-COMMON_HEADERS = {
-    'User-Agent': 'Brothers/0 CFNetwork/3896.100.1.2.1 Darwin/27.0.0',
-    'Accept': '*/*',
-    'Accept-Language': 'vi-VN,vi;q=0.9',
-    'Cache-Control': 'no-cache',
-    'Connection': 'keep-alive',
-    'Accept-Encoding': 'gzip, deflate',
-}
-
-JSON_HEADERS = {
-    **COMMON_HEADERS,
-    'Content-Type': 'application/json',
-}
-
-app = Flask(__name__)
-CORS(app)
-
-SESSION_STORE = {}
-
-HTML_PAGE = r"""<!DOCTYPE html>
-<html lang="vi">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover">
-<title>LC79 Portal</title>
-<style>
-:root {
-    --bg: #f1f5f9;
-    --card: #ffffff;
-    --text: #0f172a;
-    --muted: #64748b;
-    --border: #e2e8f0;
-    --primary: #2563eb;
-    --primary-2: #1d4ed8;
-    --primary-soft: #eff6ff;
-    --success: #059669;
-    --success-soft: #ecfdf5;
-    --danger: #dc2626;
-    --danger-soft: #fef2f2;
-    --danger-border: #fecaca;
-    --shadow: 0 4px 20px -6px rgba(15, 23, 42, 0.08), 0 1px 3px rgba(15, 23, 42, 0.04);
-    --radius: 16px;
-}
-* { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
-html, body {
-    font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-    background: linear-gradient(180deg, #eff6ff 0%, var(--bg) 220px);
-    color: var(--text);
-    line-height: 1.5;
-    min-height: 100dvh;
-}
-.mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
-.hidden { display: none !important; }
-
-header {
-    background: rgba(255, 255, 255, 0.88);
-    backdrop-filter: blur(14px);
-    -webkit-backdrop-filter: blur(14px);
-    border-bottom: 1px solid var(--border);
-    position: sticky;
-    top: 0;
-    z-index: 30;
-}
-.header-inner {
-    max-width: 640px;
-    margin: 0 auto;
-    padding: 12px 16px;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px;
-}
-.brand-wrap { display: flex; align-items: center; gap: 10px; }
-.logo {
-    width: 34px; height: 34px;
-    border-radius: 10px;
-    background: linear-gradient(135deg, #2563eb, #1e40af);
-    color: #fff;
-    display: flex; align-items: center; justify-content: center;
-    font-weight: 800; font-size: 12px;
-    box-shadow: 0 4px 12px -4px rgba(37, 99, 235, 0.55);
-}
-.brand { font-weight: 800; font-size: 15px; line-height: 1.1; }
-.brand-sub { font-size: 11px; color: var(--muted); }
-.header-right { display: flex; align-items: center; gap: 8px; }
-.status-badge {
-    display: inline-flex; align-items: center; gap: 6px;
-    font-size: 11px; font-weight: 600;
-    padding: 5px 10px;
-    border-radius: 999px;
-    background: #f8fafc;
-    color: var(--muted);
-    border: 1px solid var(--border);
-}
-.status-dot { width: 7px; height: 7px; border-radius: 999px; background: #94a3b8; }
-.status-badge.online { background: var(--success-soft); color: var(--success); border-color: #a7f3d0; }
-.status-badge.online .status-dot { background: var(--success); }
-
-main {
-    max-width: 640px;
-    margin: 0 auto;
-    padding: 16px 14px 92px;
-}
-
-.card {
-    background: var(--card);
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    padding: 18px;
-    margin-bottom: 14px;
-    box-shadow: var(--shadow);
-}
-.card-hero {
-    background: linear-gradient(135deg, #1e3a8a 0%, #2563eb 65%, #3b82f6 100%);
-    color: #fff;
-    border: none;
-}
-.card-hero .muted-hero { color: rgba(255,255,255,0.78); font-size: 12px; }
-.card-hero .hero-balance { font-size: 30px; font-weight: 800; letter-spacing: -0.02em; margin: 4px 0 6px; }
-.vip-pill {
-    display: inline-flex; align-items: center;
-    padding: 4px 10px; border-radius: 999px;
-    background: rgba(255,255,255,0.2);
-    border: 1px solid rgba(255,255,255,0.3);
-    font-size: 11px; font-weight: 700;
-}
-
-.card h2 { font-size: 16px; font-weight: 700; margin-bottom: 2px; }
-.sub { font-size: 12px; color: var(--muted); margin-bottom: 14px; }
-
-.field { margin-bottom: 12px; }
-.field label { display: block; font-size: 12px; font-weight: 600; margin-bottom: 5px; color: #334155; }
-input, select {
-    width: 100%;
-    padding: 11px 12px;
-    border: 1px solid #cbd5e1;
-    border-radius: 10px;
-    font-size: 15px;
-    background: #fff;
-    color: var(--text);
-    transition: border-color .15s, box-shadow .15s;
-}
-input:focus, select:focus {
-    outline: none;
-    border-color: var(--primary);
-    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14);
-}
-input[readonly] { background: #f1f5f9; color: #475569; }
-
-.pw-wrap { position: relative; }
-.pw-wrap input { padding-right: 54px; }
-.pw-toggle {
-    position: absolute; right: 8px; top: 50%; transform: translateY(-50%);
-    border: none; background: transparent; color: var(--muted);
-    font-size: 12px; font-weight: 600; cursor: pointer; padding: 4px 6px;
-}
-
-.btn {
-    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-    padding: 11px 16px;
-    border-radius: 10px;
-    border: 1px solid transparent;
-    font-size: 14px; font-weight: 700;
-    cursor: pointer;
-    transition: transform .1s, background .15s, box-shadow .15s;
-}
-.btn:active { transform: scale(0.98); }
-.btn:disabled { opacity: 0.6; cursor: not-allowed; transform: none; }
-.btn-full { width: 100%; }
-.btn-primary {
-    background: linear-gradient(135deg, #2563eb, #1d4ed8);
-    color: #fff;
-    box-shadow: 0 6px 16px -6px rgba(37, 99, 235, 0.65);
-}
-.btn-primary:hover { background: linear-gradient(135deg, #1d4ed8, #1e40af); }
-.btn-outline { background: #fff; color: var(--text); border-color: var(--border); font-weight: 600; }
-.btn-outline:hover { background: #f8fafc; border-color: #cbd5e1; }
-.btn-soft { background: var(--primary-soft); color: var(--primary); font-weight: 600; }
-.btn-danger { background: #fff; color: var(--danger); border-color: var(--danger-border); font-weight: 600; }
-.btn-sm { padding: 5px 10px; font-size: 11px; border-radius: 8px; }
-
-.alert {
-    padding: 10px 12px;
-    border-radius: 10px;
-    font-size: 12px;
-    margin-top: 12px;
-    word-break: break-word;
-    white-space: pre-wrap;
-    overflow-x: auto;
-}
-.alert-error { background: var(--danger-soft); color: var(--danger); border: 1px solid var(--danger-border); }
-.alert-success { background: var(--success-soft); color: var(--success); border: 1px solid #a7f3d0; }
-
-.row-between { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-
-.stat {
-    background: #f8fafc;
-    border: 1px solid var(--border);
-    border-radius: 12px;
-    padding: 10px 12px;
-}
-.stat-label { font-size: 11px; color: var(--muted); }
-.stat-value { font-size: 17px; font-weight: 700; margin-top: 2px; }
-
-.progress-track {
-    width: 100%; height: 10px;
-    background: #e2e8f0;
-    border-radius: 999px;
-    overflow: hidden;
-    margin: 10px 0 8px;
-}
-.progress-fill {
-    height: 100%;
-    background: linear-gradient(90deg, #3b82f6, #1d4ed8);
-    border-radius: 999px;
-    width: 0%;
-    transition: width .4s ease;
-}
-
-.token-box {
-    background: #f8fafc;
-    border: 1px solid var(--border);
-    border-radius: 10px;
-    padding: 9px 11px;
-    font-size: 11px;
-    color: #334155;
-    word-break: break-all;
-    max-height: 68px;
-    overflow-y: auto;
-    margin-top: 5px;
-}
-
-.subtabs {
-    display: grid; grid-template-columns: 1fr 1fr; gap: 6px;
-    background: #e2e8f0;
-    padding: 4px;
-    border-radius: 12px;
-    margin-bottom: 14px;
-}
-.subtab-btn {
-    border: none; background: transparent;
-    padding: 9px; border-radius: 9px;
-    font-size: 13px; font-weight: 700;
-    color: #475569; cursor: pointer;
-}
-.subtab-btn.active { background: #fff; color: var(--primary); box-shadow: 0 2px 6px rgba(15,23,42,0.08); }
-
-.chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
-.chip {
-    padding: 7px 13px;
-    border-radius: 999px;
-    border: 1px solid var(--border);
-    background: #fff;
-    color: #334155;
-    font-size: 12px; font-weight: 700;
-    cursor: pointer;
-}
-.chip.active { background: var(--primary); color: #fff; border-color: var(--primary); }
-
-.qr-wrap {
-    text-align: center;
-    padding: 14px;
-    border: 1px dashed #93c5fd;
-    border-radius: 14px;
-    margin: 12px 0;
-    background: #f8fafc;
-}
-.qr-wrap img { max-width: 210px; height: auto; border-radius: 8px; }
-
-.wallet-item {
-    display: flex; align-items: center; justify-content: space-between;
-    padding: 11px 12px;
-    border: 1px solid var(--border);
-    border-radius: 12px;
-    background: #fff;
-    cursor: pointer;
-    width: 100%;
-    text-align: left;
-    margin-bottom: 8px;
-    transition: border-color .15s, background .15s;
-}
-.wallet-item:hover { background: var(--primary-soft); border-color: #93c5fd; }
-
-.doc-item {
-    border: 1px solid var(--border);
-    border-radius: 12px;
-    padding: 12px;
-    margin-bottom: 10px;
-    background: #fff;
-}
-.method {
-    font-size: 10px; font-weight: 700;
-    padding: 2px 7px; border-radius: 6px;
-    background: var(--primary-soft); color: var(--primary);
-}
-
-.hint {
-    font-size: 11px; color: var(--muted);
-    display: flex; align-items: center; gap: 5px;
-    margin-top: 8px;
-}
-
-/* FIXED BOTTOM NAV */
-.bottom-nav {
-    position: fixed;
-    left: 0; right: 0; bottom: 0;
-    z-index: 40;
-    background: rgba(255, 255, 255, 0.94);
-    backdrop-filter: blur(16px);
-    -webkit-backdrop-filter: blur(16px);
-    border-top: 1px solid var(--border);
-    padding-bottom: env(safe-area-inset-bottom, 0px);
-    box-shadow: 0 -4px 20px -8px rgba(15, 23, 42, 0.12);
-}
-.bottom-nav-inner {
-    max-width: 640px;
-    margin: 0 auto;
-    height: 64px;
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    padding: 0 6px;
-}
-.nav-btn {
-    border: none;
-    background: transparent;
-    color: var(--muted);
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 3px;
-    font-size: 11px;
-    font-weight: 600;
-    cursor: pointer;
-    transition: color .15s;
-}
-.nav-icon {
-    width: 44px; height: 28px;
-    border-radius: 999px;
-    display: flex; align-items: center; justify-content: center;
-    transition: background .18s, color .18s, transform .15s;
-}
-.nav-btn svg { width: 20px; height: 20px; }
-.nav-btn.active { color: var(--primary); }
-.nav-btn.active .nav-icon {
-    background: var(--primary-soft);
-    color: var(--primary);
-    transform: translateY(-1px);
-}
-
-#toast {
-    position: fixed;
-    left: 50%;
-    bottom: 80px;
-    transform: translateX(-50%) translateY(8px);
-    background: #0f172a;
-    color: #fff;
-    padding: 10px 16px;
-    border-radius: 10px;
-    font-size: 13px;
-    font-weight: 500;
-    z-index: 60;
-    opacity: 0;
-    pointer-events: none;
-    transition: opacity .2s, transform .2s;
-    max-width: 90vw;
-    text-align: center;
-    box-shadow: 0 10px 25px -8px rgba(15,23,42,0.45);
-}
-#toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
-#toast.error { background: var(--danger); }
-#toast.success { background: var(--success); }
-
-@media (max-width: 460px) {
-    .grid-2 { grid-template-columns: 1fr; }
-}
-</style>
-</head>
-<body>
-
-<header>
-    <div class="header-inner">
-        <div class="brand-wrap">
-            <div class="logo">LC79</div>
-            <div>
-                <div class="brand">LC79 Portal</div>
-                <div class="brand-sub">API v2.1 · Tự động MD5</div>
-            </div>
-        </div>
-        <div class="header-right">
-            <span id="statusBadge" class="status-badge">
-                <span class="status-dot"></span>
-                <span id="statusText">Chưa đăng nhập</span>
-            </span>
-            <button id="logoutBtn" class="btn btn-sm btn-danger hidden">Thoát</button>
-        </div>
-    </div>
-</header>
-
-<main>
-    <!-- TAB 1: HOME -->
-    <section id="tab-home" class="tab-panel">
-        <div id="loginCard" class="card" style="max-width:420px;margin:10px auto 0;">
-            <h2>Đăng nhập</h2>
-            <p class="sub">Mật khẩu sẽ tự động mã hoá MD5 trước khi gửi đi.</p>
-            <form id="loginForm" autocomplete="off">
-                <div class="field">
-                    <label for="username">Tài khoản</label>
-                    <input id="username" type="text" placeholder="Nhập tài khoản" required>
-                </div>
-                <div class="field">
-                    <label for="password">Mật khẩu</label>
-                    <div class="pw-wrap">
-                        <input id="password" type="password" placeholder="Nhập mật khẩu hoặc mã MD5" required>
-                        <button type="button" id="togglePwBtn" class="pw-toggle">Hiện</button>
-                    </div>
-                </div>
-                <button id="loginBtn" type="submit" class="btn btn-primary btn-full">Đăng nhập</button>
-            </form>
-            <div class="hint">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-                <span>Hỗ trợ mã hoá MD5 phía trình duyệt và lưu phiên tự động.</span>
-            </div>
-            <div id="loginError" class="alert alert-error hidden"></div>
-        </div>
-
-        <div id="accountCard" class="hidden">
-            <div class="card card-hero">
-                <div class="row-between">
-                    <div>
-                        <div class="muted-hero">Xin chào</div>
-                        <h2 id="accNickname" style="font-size:20px;color:#fff;margin:0;">---</h2>
-                    </div>
-                    <span id="vipBadge" class="vip-pill">VIP 1</span>
-                </div>
-                <div style="margin-top:16px;">
-                    <div class="muted-hero">Số dư VIN</div>
-                    <div id="vinBalance" class="hero-balance mono">0</div>
-                    <div class="row-between">
-                        <span class="muted-hero">Xu: <b id="xuBalance" class="mono" style="color:#fff;">0</b></span>
-                        <button id="refreshVipBtn" class="btn btn-sm" style="background:rgba(255,255,255,0.2);color:#fff;border:1px solid rgba(255,255,255,0.28);">Làm mới</button>
-                    </div>
-                </div>
-            </div>
-
-            <div class="card">
-                <div class="row-between">
-                    <span style="font-size:14px;font-weight:700;">Tiến độ lên <span id="nextVipLabel">VIP 2</span></span>
-                    <span id="progressPercentText" class="mono" style="font-size:14px;font-weight:800;color:var(--primary);">0%</span>
-                </div>
-                <div class="progress-track"><div id="vipProgressBar" class="progress-fill"></div></div>
-                <div class="grid-2" style="margin-top:10px;">
-                    <div class="stat">
-                        <div class="stat-label">Điểm hiện tại</div>
-                        <div id="vipTotalPoint" class="stat-value mono">0</div>
-                    </div>
-                    <div class="stat">
-                        <div class="stat-label">Cần thêm</div>
-                        <div id="pointsNeeded" class="stat-value mono">0</div>
-                    </div>
-                </div>
-                <div class="row-between" style="margin-top:10px;font-size:12px;color:var(--muted);">
-                    <span>Điểm đổi thưởng: <b id="pointExchangeable" class="mono" style="color:var(--text);">0</b></span>
-                    <span>Mốc tới: <b id="vipNextTarget" class="mono" style="color:var(--text);">0</b></span>
-                </div>
-            </div>
-
-            <div class="card">
-                <div class="row-between" style="margin-bottom:10px;">
-                    <h2 style="margin:0;">Tokens</h2>
-                    <button id="copyAllTokensBtn" class="btn btn-sm btn-soft">Copy tất cả</button>
-                </div>
-                <div class="field">
-                    <div class="row-between">
-                        <label style="margin:0;">HDX Token</label>
-                        <button class="btn btn-sm btn-outline" data-copy="hdxTokenBox">Copy</button>
-                    </div>
-                    <div id="hdxTokenBox" class="token-box mono">---</div>
-                </div>
-                <div class="field">
-                    <div class="row-between">
-                        <label style="margin:0;">Access Token</label>
-                        <button class="btn btn-sm btn-outline" data-copy="accessTokenBox">Copy</button>
-                    </div>
-                    <div id="accessTokenBox" class="token-box mono">---</div>
-                </div>
-                <div class="field" style="margin-bottom:0;">
-                    <div class="row-between">
-                        <label style="margin:0;">JWT Token</label>
-                        <button class="btn btn-sm btn-outline" data-copy="jwtTokenBox">Copy</button>
-                    </div>
-                    <div id="jwtTokenBox" class="token-box mono">---</div>
-                </div>
-            </div>
-        </div>
-    </section>
-
-    <!-- TAB 2: WALLET -->
-    <section id="tab-wallet" class="tab-panel hidden">
-        <div class="subtabs">
-            <button type="button" class="subtab-btn active" data-wtab="cashin">Nạp QR</button>
-            <button type="button" class="subtab-btn" data-wtab="withdraw">Rút tiền</button>
-        </div>
-
-        <div id="wpanel-cashin" class="card">
-            <div class="row-between" style="margin-bottom:12px;">
-                <div>
-                    <h2 style="margin:0;">Nạp tiền QR</h2>
-                    <p class="sub" style="margin:0;">Tạo mã QR chuyển khoản tự động</p>
-                </div>
-                <span id="walletBalancePill" class="status-badge">0 VIN</span>
-            </div>
-            <div class="chips" id="cashinQuickAmounts">
-                <button type="button" class="chip" data-amount="50000">50K</button>
-                <button type="button" class="chip" data-amount="100000">100K</button>
-                <button type="button" class="chip active" data-amount="200000">200K</button>
-                <button type="button" class="chip" data-amount="500000">500K</button>
-                <button type="button" class="chip" data-amount="1000000">1M</button>
-            </div>
-            <div class="field">
-                <label for="cashinAmountInput">Số tiền nạp (VND)</label>
-                <input id="cashinAmountInput" type="number" min="10000" step="10000" value="200000" class="mono">
-            </div>
-            <button id="cashinSubmitBtn" class="btn btn-primary btn-full">Tạo mã QR nạp tiền</button>
-
-            <div id="cashinResultCard" class="hidden" style="margin-top:16px;">
-                <div class="row-between" style="font-size:13px;">
-                    <b>Thông tin chuyển khoản</b>
-                    <span id="cashinCountdownBadge" class="mono status-badge">--:--</span>
-                </div>
-                <div class="qr-wrap"><img id="cashinQrImg" src="" alt="QR nạp tiền"></div>
-                <div class="field">
-                    <div class="row-between"><label style="margin:0;">Ngân hàng</label><button class="btn btn-sm btn-outline" data-copy="cashinBankText">Copy</button></div>
-                    <div id="cashinBankText" class="token-box mono">---</div>
-                </div>
-                <div class="field">
-                    <div class="row-between"><label style="margin:0;">Số tài khoản</label><button class="btn btn-sm btn-outline" data-copy="cashinAccountText">Copy</button></div>
-                    <div id="cashinAccountText" class="token-box mono">---</div>
-                </div>
-                <div class="field">
-                    <div class="row-between"><label style="margin:0;">Chủ tài khoản</label><button class="btn btn-sm btn-outline" data-copy="cashinNameText">Copy</button></div>
-                    <div id="cashinNameText" class="token-box mono">---</div>
-                </div>
-                <div class="field">
-                    <div class="row-between"><label style="margin:0;">Nội dung CK</label><button class="btn btn-sm btn-outline" data-copy="cashinMemoText">Copy</button></div>
-                    <div id="cashinMemoText" class="token-box mono">---</div>
-                </div>
-                <div class="field">
-                    <label>Số tiền</label>
-                    <div id="cashinAmountText" class="token-box mono" style="font-weight:700;color:var(--success);">0 VND</div>
-                </div>
-                <div class="grid-2">
-                    <button id="cashinOpenUrlBtn" type="button" class="btn btn-primary btn-full">Mở link QR</button>
-                    <button id="cashinResetBtn" type="button" class="btn btn-outline btn-full">Tạo lại</button>
-                </div>
-            </div>
-        </div>
-
-        <div id="wpanel-withdraw" class="card hidden">
-            <div class="row-between" style="margin-bottom:12px;">
-                <div>
-                    <h2 style="margin:0;">Rút tiền</h2>
-                    <p class="sub" style="margin:0;">Chọn ví liên kết hoặc ngân hàng</p>
-                </div>
-                <button id="reloadBanksBtn" class="btn btn-sm btn-outline">Tải lại</button>
-            </div>
-            <div id="linkedWalletsBox" style="margin-bottom:12px;"></div>
-            <div class="field">
-                <label for="withdrawBankSelect">Ngân hàng</label>
-                <select id="withdrawBankSelect"><option value="">-- Chọn ngân hàng --</option></select>
-            </div>
-            <div class="grid-2">
-                <div class="field">
-                    <label for="withdrawTypeInput">Mã NH (type)</label>
-                    <input id="withdrawTypeInput" type="text" placeholder="MBB" readonly class="mono">
-                </div>
-                <div class="field">
-                    <label for="withdrawNumberInput">Số tài khoản</label>
-                    <input id="withdrawNumberInput" type="text" placeholder="Nhập số TK" class="mono">
-                </div>
-            </div>
-            <div class="field">
-                <label for="withdrawNameInput">Tên chủ tài khoản</label>
-                <input id="withdrawNameInput" type="text" placeholder="NGUYEN VAN A" class="mono">
-            </div>
-            <div class="grid-2">
-                <div class="field">
-                    <label for="withdrawAmountInput">Số tiền rút (VND)</label>
-                    <input id="withdrawAmountInput" type="number" min="1000" step="1000" placeholder="200000" class="mono">
-                </div>
-                <div class="field">
-                    <label for="withdrawOtpInput">OTP (nếu có)</label>
-                    <input id="withdrawOtpInput" type="text" class="mono">
-                </div>
-            </div>
-            <button id="withdrawSubmitBtn" class="btn btn-primary btn-full">Xác nhận rút tiền</button>
-        </div>
-    </section>
-
-    <!-- TAB 3: GIFTCODE -->
-    <section id="tab-giftcode" class="tab-panel hidden">
-        <div class="card">
-            <h2>Nhập Giftcode LC79</h2>
-            <p class="sub">Nhập mã chữ/số không dấu (ví dụ: PUNICMCOG).</p>
-            <div class="field">
-                <label for="giftcodeInput">Mã quà tặng</label>
-                <input id="giftcodeInput" type="text" placeholder="PUNICMCOG" class="mono" style="text-transform:uppercase;text-align:center;font-weight:700;letter-spacing:0.08em;">
-            </div>
-            <button id="redeemCodeBtn" class="btn btn-primary btn-full">Nhập code ngay</button>
-            <div id="giftcodeMsg" class="alert hidden"></div>
-        </div>
-    </section>
-
-    <!-- TAB 4: API DOCS -->
-    <section id="tab-docs" class="tab-panel hidden">
-        <div class="card">
-            <h2>Tài liệu API v2.1</h2>
-            <p class="sub">Base URL: <code id="baseOriginCode" class="mono">---</code></p>
-            <div id="docsList"></div>
-        </div>
-    </section>
-</main>
-
-<!-- FIXED BOTTOM NAV -->
-<nav class="bottom-nav" aria-label="Điều hướng chính">
-    <div class="bottom-nav-inner">
-        <button type="button" class="nav-btn active" data-tab="home">
-            <span class="nav-icon">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
-            </span>
-            <span>Tài khoản</span>
-        </button>
-        <button type="button" class="nav-btn" data-tab="wallet">
-            <span class="nav-icon">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>
-            </span>
-            <span>Nạp / Rút</span>
-        </button>
-        <button type="button" class="nav-btn" data-tab="giftcode">
-            <span class="nav-icon">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 12 20 22 4 22 4 12"/><rect x="2" y="7" width="20" height="5"/><line x1="12" y1="22" x2="12" y2="7"/><path d="M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7z"/><path d="M12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z"/></svg>
-            </span>
-            <span>Giftcode</span>
-        </button>
-        <button type="button" class="nav-btn" data-tab="docs">
-            <span class="nav-icon">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
-            </span>
-            <span>API</span>
-        </button>
-    </div>
-</nav>
-
-<div id="toast"></div>
-
-<script>
-/* ---------------- MD5 (RFC 1321) ---------------- */
-function md5(str) {
-    function utf8(s) { return unescape(encodeURIComponent(s)); }
-    function rotl(x, n) { return (x << n) | (x >>> (32 - n)); }
-    function add(a, b) { return (a + b) | 0; }
-    function cmn(q, a, b, x, s, t) { return add(rotl(add(add(a, q), add(x, t)), s), b); }
-    function ff(a, b, c, d, x, s, t) { return cmn((b & c) | (~b & d), a, b, x, s, t); }
-    function gg(a, b, c, d, x, s, t) { return cmn((b & d) | (c & ~d), a, b, x, s, t); }
-    function hh(a, b, c, d, x, s, t) { return cmn(b ^ c ^ d, a, b, x, s, t); }
-    function ii(a, b, c, d, x, s, t) { return cmn(c ^ (b | ~d), a, b, x, s, t); }
-    function hex(n) {
-        let s = '';
-        for (let i = 0; i < 4; i++) s += ('0' + ((n >>> (i * 8)) & 255).toString(16)).slice(-2);
-        return s;
-    }
-    const bytes = utf8(str);
-    const n = bytes.length;
-    const words = [];
-    for (let i = 0; i < n; i++) words[i >> 2] |= bytes.charCodeAt(i) << ((i % 4) * 8);
-    words[n >> 2] |= 0x80 << ((n % 4) * 8);
-    words[(((n + 8) >> 6) << 4) + 14] = n * 8;
-    let a = 1732584193, b = -271733879, c = -1732584194, d = 271733878;
-    for (let i = 0; i < words.length; i += 16) {
-        const oa = a, ob = b, oc = c, od = d;
-        const w = idx => words[i + idx] | 0;
-        a = ff(a,b,c,d,w(0),7,-680876936); d = ff(d,a,b,c,w(1),12,-389564586); c = ff(c,d,a,b,w(2),17,606105819); b = ff(b,c,d,a,w(3),22,-1044525330);
-        a = ff(a,b,c,d,w(4),7,-176418897); d = ff(d,a,b,c,w(5),12,1200080426); c = ff(c,d,a,b,w(6),17,-1473231341); b = ff(b,c,d,a,w(7),22,-45705983);
-        a = ff(a,b,c,d,w(8),7,1770035416); d = ff(d,a,b,c,w(9),12,-1958414417); c = ff(c,d,a,b,w(10),17,-42063); b = ff(b,c,d,a,w(11),22,-1990404162);
-        a = ff(a,b,c,d,w(12),7,1804603682); d = ff(d,a,b,c,w(13),12,-40341101); c = ff(c,d,a,b,w(14),17,-1502002290); b = ff(b,c,d,a,w(15),22,1236535329);
-        a = gg(a,b,c,d,w(1),5,-165796510); d = gg(d,a,b,c,w(6),9,-1069501632); c = gg(c,d,a,b,w(11),14,643717713); b = gg(b,c,d,a,w(0),20,-373897302);
-        a = gg(a,b,c,d,w(5),5,-701558691); d = gg(d,a,b,c,w(10),9,38016083); c = gg(c,d,a,b,w(15),14,-660478335); b = gg(b,c,d,a,w(4),20,-405537848);
-        a = gg(a,b,c,d,w(9),5,568446438); d = gg(d,a,b,c,w(14),9,-1019803690); c = gg(c,d,a,b,w(3),14,-187363961); b = gg(b,c,d,a,w(8),20,1163531501);
-        a = gg(a,b,c,d,w(13),5,-1444681467); d = gg(d,a,b,c,w(2),9,-51403784); c = gg(c,d,a,b,w(7),14,1735328473); b = gg(b,c,d,a,w(12),20,-1926607734);
-        a = hh(a,b,c,d,w(5),4,-378558); d = hh(d,a,b,c,w(8),11,-2022574463); c = hh(c,d,a,b,w(11),16,1839030562); b = hh(b,c,d,a,w(14),23,-35309556);
-        a = hh(a,b,c,d,w(1),4,-1530992060); d = hh(d,a,b,c,w(4),11,1272893353); c = hh(c,d,a,b,w(7),16,-155497632); b = hh(b,c,d,a,w(10),23,-1094730640);
-        a = hh(a,b,c,d,w(13),4,681279174); d = hh(d,a,b,c,w(0),11,-358537222); c = hh(c,d,a,b,w(3),16,-722521979); b = hh(b,c,d,a,w(6),23,76029189);
-        a = hh(a,b,c,d,w(9),4,-640364487); d = hh(d,a,b,c,w(12),11,-421815835); c = hh(c,d,a,b,w(15),16,530742520); b = hh(b,c,d,a,w(2),23,-995338651);
-        a = ii(a,b,c,d,w(0),6,-198630844); d = ii(d,a,b,c,w(7),10,1126891415); c = ii(c,d,a,b,w(14),15,-1416354905); b = ii(b,c,d,a,w(5),21,-57434055);
-        a = ii(a,b,c,d,w(12),6,1700485571); d = ii(d,a,b,c,w(3),10,-1894986606); c = ii(c,d,a,b,w(10),15,-1051523); b = ii(b,c,d,a,w(1),21,-2054922799);
-        a = ii(a,b,c,d,w(8),6,1873313359); d = ii(d,a,b,c,w(15),10,-30611744); c = ii(c,d,a,b,w(6),15,-1560198380); b = ii(b,c,d,a,w(13),21,1309151649);
-        a = ii(a,b,c,d,w(4),6,-145523070); d = ii(d,a,b,c,w(11),10,-1120210379); c = ii(c,d,a,b,w(2),15,718787259); b = ii(b,c,d,a,w(9),21,-343485551);
-        a = add(a, oa); b = add(b, ob); c = add(c, oc); d = add(d, od);
-    }
-    return hex(a) + hex(b) + hex(c) + hex(d);
-}
-function ensureMd5(pw) {
-    const t = (pw || '').trim();
-    return /^[0-9a-fA-F]{32}$/.test(t) ? t.toLowerCase() : md5(t);
-}
-
-/* ---------------- STATE & HELPERS ---------------- */
-const S = { hdxToken: null, account: null, vip: null, tokens: null, cashinCountdown: null };
-const LS_KEY = 'hdx_session_v2';
-
-const $ = id => document.getElementById(id);
-const show = id => $(id)?.classList.remove('hidden');
-const hide = id => $(id)?.classList.add('hidden');
-const txt = (id, v) => { const el = $(id); if (el) el.textContent = v; };
-const fmtNum = n => (n == null || isNaN(Number(n))) ? '0' : Number(n).toLocaleString('vi-VN');
-
-function toast(msg, type = '') {
-    const el = $('toast');
-    el.textContent = msg;
-    el.className = 'show ' + type;
-    clearTimeout(toast._t);
-    toast._t = setTimeout(() => { el.className = ''; }, 2400);
-}
-
-async function copyText(text) {
-    try {
-        if (navigator.clipboard && window.isSecureContext) {
-            await navigator.clipboard.writeText(text);
-            return true;
-        }
-        const ta = document.createElement('textarea');
-        ta.value = text;
-        ta.style.position = 'fixed'; ta.style.left = '-9999px';
-        document.body.appendChild(ta); ta.select();
-        const ok = document.execCommand('copy');
-        document.body.removeChild(ta);
-        return ok;
-    } catch { return false; }
-}
-
-async function api(path, { method = 'GET', params = {}, body = null } = {}) {
-    const url = new URL(path, window.location.origin);
-    if (S.hdxToken && !params.token) params.token = S.hdxToken;
-    Object.entries(params).forEach(([k, v]) => {
-        if (v !== undefined && v !== null && v !== '') url.searchParams.set(k, String(v));
-    });
-    const opts = { method, headers: { 'Content-Type': 'application/json' } };
-    if (body) opts.body = JSON.stringify(body);
-    const res = await fetch(url.toString(), opts);
-    let data = null;
-    try { data = await res.json(); } catch {}
-    return { ok: res.ok, status: res.status, data };
-}
-
-/* ---------------- NAVIGATION ---------------- */
-function showTab(name) {
-    document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
-    show('tab-' + name);
-    document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === name));
-    if (name === 'wallet' && S.hdxToken) loadBanksAndWallets();
-    if (name === 'docs') updateDocUrls();
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-}
-document.querySelectorAll('.nav-btn').forEach(b => b.addEventListener('click', () => showTab(b.dataset.tab)));
-
-document.querySelectorAll('.subtab-btn').forEach(btn => {
-    btn.addEventListener('click', () => {
-        document.querySelectorAll('.subtab-btn').forEach(b => b.classList.remove('active'));
-        btn.classList.add('active');
-        const target = btn.dataset.wtab;
-        if (target === 'cashin') { show('wpanel-cashin'); hide('wpanel-withdraw'); }
-        else { hide('wpanel-cashin'); show('wpanel-withdraw'); if (S.hdxToken) loadBanksAndWallets(); }
-    });
-});
-
-document.addEventListener('click', async e => {
-    const btn = e.target.closest('[data-copy]');
-    if (!btn) return;
-    const src = $(btn.dataset.copy);
-    if (src && await copyText(src.textContent.trim())) toast('Đã copy', 'success');
-});
-
-$('copyAllTokensBtn').addEventListener('click', async () => {
-    const text = ['hdxTokenBox', 'accessTokenBox', 'jwtTokenBox'].map(id => $(id).textContent.trim()).join('\n');
-    if (await copyText(text)) toast('Đã copy tất cả tokens', 'success');
-});
-
-$('togglePwBtn').addEventListener('click', () => {
-    const input = $('password');
-    const isPw = input.type === 'password';
-    input.type = isPw ? 'text' : 'password';
-    $('togglePwBtn').textContent = isPw ? 'Ẩn' : 'Hiện';
-});
-
-/* ---------------- ACCOUNT & VIP ---------------- */
-function renderAccount() {
-    const badge = $('statusBadge');
-    if (!S.account) {
-        hide('accountCard'); show('loginCard'); hide('logoutBtn');
-        badge.className = 'status-badge';
-        txt('statusText', 'Chưa đăng nhập');
-        txt('walletBalancePill', '0 VIN');
-        return;
-    }
-    show('accountCard'); hide('loginCard'); show('logoutBtn');
-    badge.className = 'status-badge online';
-    txt('statusText', S.account.nickname || 'Active');
-    txt('accNickname', S.account.nickname || '---');
-    txt('vinBalance', fmtNum(S.account.vinTotal));
-    txt('xuBalance', fmtNum(S.account.xuTotal));
-    txt('walletBalancePill', fmtNum(S.account.vinTotal) + ' VIN');
-    txt('hdxTokenBox', S.hdxToken || '---');
-    txt('accessTokenBox', S.tokens?.accessToken || '---');
-    txt('jwtTokenBox', S.tokens?.jwtToken || '---');
-}
-
-function renderVip() {
-    if (!S.vip) return;
-    const v = S.vip;
-    txt('vipBadge', 'VIP ' + (v.level || 1));
-    txt('nextVipLabel', 'VIP ' + (v.nextLevel || 1));
-    txt('progressPercentText', (v.progressPercent || 0).toFixed(1) + '%');
-    txt('vipTotalPoint', fmtNum(v.point));
-    txt('pointsNeeded', fmtNum(v.pointsNeeded));
-    txt('pointExchangeable', fmtNum(v.pointExchangeable));
-    txt('vipNextTarget', fmtNum(v.nextTarget));
-    $('vipProgressBar').style.width = Math.min(100, Math.max(0, v.progressPercent || 0)) + '%';
-}
-
-function showLoginError(msg, detail = '') {
-    const el = $('loginError');
-    const detailText = detail
-        ? (typeof detail === 'string' ? detail : JSON.stringify(detail, null, 2))
-        : '';
-    el.textContent = detailText ? `${msg}\nChi tiết:\n${detailText}` : msg;
-    show('loginError');
-}
-
-$('loginForm').addEventListener('submit', async e => {
-    e.preventDefault();
-    hide('loginError');
-    const username = $('username').value.trim();
-    const rawPw = $('password').value.trim();
-    if (!username || !rawPw) { showLoginError('Nhập đầy đủ tài khoản và mật khẩu.'); return; }
-    const pwMd5 = ensureMd5(rawPw);
-
-    $('loginBtn').disabled = true;
-    $('loginBtn').textContent = 'Đang đăng nhập...';
-    try {
-        // Send both username/password and un/pw with MD5 password for compatibility
-        const r = await api('/api/login', {
-            method: 'POST',
-            body: { username, password: pwMd5, un: username, pw: pwMd5 },
-        });
-        if (!r.ok || !r.data?.success) {
-            showLoginError(r.data?.message || `Đăng nhập thất bại (HTTP ${r.status})`, r.data?.detail || '');
-            return;
-        }
-        S.hdxToken = r.data.hdxToken;
-        S.account = r.data.account;
-        S.vip = r.data.vip;
-        S.tokens = r.data.tokens;
-        localStorage.setItem(LS_KEY, JSON.stringify({
-            hdxToken: S.hdxToken,
-            accessToken: S.tokens.accessToken,
-            jwtToken: S.tokens.jwtToken,
-            nickname: S.account.nickname,
-            account: S.account,
-        }));
-        renderAccount();
-        renderVip();
-        updateDocUrls();
-        toast('Đăng nhập thành công', 'success');
-    } catch (err) {
-        showLoginError('Lỗi kết nối tới server.', err.message);
-    } finally {
-        $('loginBtn').disabled = false;
-        $('loginBtn').textContent = 'Đăng nhập';
-    }
-});
-
-async function restoreSession() {
-    const raw = localStorage.getItem(LS_KEY);
-    if (!raw) return;
-    try {
-        const saved = JSON.parse(raw);
-        if (!saved.accessToken || !saved.jwtToken || !saved.nickname) return;
-        const r = await api('/api/restore', {
-            method: 'POST',
-            body: {
-                accessToken: saved.accessToken,
-                jwtToken: saved.jwtToken,
-                nickname: saved.nickname,
-                account: saved.account || {},
-            },
-        });
-        if (r.ok && r.data?.success) {
-            S.hdxToken = r.data.hdxToken;
-            S.account = r.data.account;
-            S.vip = r.data.vip;
-            S.tokens = r.data.tokens;
-            renderAccount();
-            renderVip();
-            updateDocUrls();
-        }
-    } catch {}
-}
-
-$('logoutBtn').addEventListener('click', () => {
-    localStorage.removeItem(LS_KEY);
-    S.hdxToken = S.account = S.vip = S.tokens = null;
-    stopCashinCountdown();
-    renderAccount();
-    updateDocUrls();
-    showTab('home');
-});
-
-$('refreshVipBtn').addEventListener('click', async () => {
-    if (!S.hdxToken) return toast('Vui lòng đăng nhập', 'error');
-    try {
-        const r = await api('/api/huydaixuvn/lc79/me');
-        if (r.ok && r.data?.success) {
-            S.vip = r.data.vip;
-            S.account = r.data.account;
-            renderAccount();
-            renderVip();
-            toast('Đã cập nhật VIP', 'success');
-        } else {
-            toast(r.data?.loi || 'Không cập nhật được VIP', 'error');
-        }
-    } catch (e) { toast('Lỗi kết nối: ' + e.message, 'error'); }
-});
-
-/* ---------------- CASH-IN ---------------- */
-document.querySelectorAll('#cashinQuickAmounts .chip').forEach(chip => {
-    chip.addEventListener('click', () => {
-        document.querySelectorAll('#cashinQuickAmounts .chip').forEach(c => c.classList.remove('active'));
-        chip.classList.add('active');
-        $('cashinAmountInput').value = chip.dataset.amount;
-    });
-});
-
-function stopCashinCountdown() {
-    if (S.cashinCountdown) { clearInterval(S.cashinCountdown); S.cashinCountdown = null; }
-}
-function startCashinCountdown(expireUnix) {
-    stopCashinCountdown();
-    const end = (expireUnix && expireUnix > 1e9) ? expireUnix * 1000 : Date.now() + 900000;
-    const tick = () => {
-        const left = Math.max(0, Math.floor((end - Date.now()) / 1000));
-        const mm = String(Math.floor(left / 60)).padStart(2, '0');
-        const ss = String(left % 60).padStart(2, '0');
-        txt('cashinCountdownBadge', left <= 0 ? 'HẾT HẠN' : `${mm}:${ss}`);
-        if (left <= 0) stopCashinCountdown();
-    };
-    tick();
-    S.cashinCountdown = setInterval(tick, 1000);
-}
-
-$('cashinSubmitBtn').addEventListener('click', async () => {
-    if (!S.hdxToken) return toast('Vui lòng đăng nhập', 'error');
-    const amount = parseInt($('cashinAmountInput').value || '0', 10);
-    if (!amount || amount <= 0) return toast('Số tiền không hợp lệ', 'error');
-    $('cashinSubmitBtn').disabled = true;
-    $('cashinSubmitBtn').textContent = 'Đang tạo QR...';
-    try {
-        const r = await api('/api/huydaixuvn/lc79/cashin', { params: { amount } });
-        if (r.ok && r.data?.trang_thai) {
-            const d = r.data;
-            $('cashinQrImg').src = d.qr_image_url || '';
-            txt('cashinBankText', d.ngan_hang || '---');
-            txt('cashinAccountText', d.so_tai_khoan || '---');
-            txt('cashinNameText', d.ten_tai_khoan || '---');
-            txt('cashinMemoText', d.noi_dung || '---');
-            txt('cashinAmountText', fmtNum(d.so_tien || amount) + ' VND');
-            show('cashinResultCard');
-            startCashinCountdown(d.het_han || 0);
-            $('cashinOpenUrlBtn').onclick = () => {
-                const url = d.url || d.qr_link || '';
-                if (url) window.open(url, '_blank');
-                else toast('Không có link QR', 'error');
-            };
-            toast('Tạo mã QR thành công', 'success');
-        } else {
-            toast(r.data?.thong_bao || r.data?.loi || 'Tạo QR thất bại', 'error');
-        }
-    } catch (e) { toast('Lỗi kết nối: ' + e.message, 'error'); }
-    finally {
-        $('cashinSubmitBtn').disabled = false;
-        $('cashinSubmitBtn').textContent = 'Tạo mã QR nạp tiền';
-    }
-});
-$('cashinResetBtn').addEventListener('click', () => { hide('cashinResultCard'); stopCashinCountdown(); });
-
-/* ---------------- WITHDRAW ---------------- */
-$('reloadBanksBtn').addEventListener('click', loadBanksAndWallets);
-async function loadBanksAndWallets() {
-    if (!S.hdxToken) return toast('Vui lòng đăng nhập', 'error');
-    try {
-        const rb = await api('/api/huydaixuvn/lc79/banks');
-        if (rb.ok && rb.data?.trang_thai) {
-            const sel = $('withdrawBankSelect');
-            sel.innerHTML = '<option value="">-- Chọn ngân hàng --</option>';
-            (rb.data.ngan_hang || []).forEach(b => {
-                const code = b.code || b.type || b.bankCode || b.id || '';
-                const name = b.name || b.bankName || b.title || code;
-                const opt = document.createElement('option');
-                opt.value = code;
-                opt.textContent = `${name} (${code})`;
-                sel.appendChild(opt);
-            });
-        }
-    } catch {}
-    const box = $('linkedWalletsBox');
-    box.innerHTML = '<div class="stat-label">Đang tải ví liên kết...</div>';
-    try {
-        const rw = await api('/api/huydaixuvn/lc79/wallets');
-        const list = (rw.ok && rw.data?.trang_thai) ? (rw.data.vi_da_lien_ket || []) : [];
-        if (!list.length) { box.innerHTML = '<div class="stat-label">Chưa có ví liên kết.</div>'; return; }
-        box.innerHTML = '';
-        list.forEach(w => {
-            const type = w.type || w.bankType || w.bankCode || '';
-            const number = w.number || w.accountNumber || w.account || '';
-            const name = w.name || w.accountName || '';
-            const btn = document.createElement('button');
-            btn.type = 'button';
-            btn.className = 'wallet-item';
-            btn.innerHTML = `<div><b class="mono">${type}</b> · <span class="mono">${number}</span><div class="stat-label">${name}</div></div><span style="color:var(--primary);font-size:12px;font-weight:700;">Chọn</span>`;
-            btn.onclick = () => {
-                $('withdrawTypeInput').value = type;
-                $('withdrawNumberInput').value = number;
-                $('withdrawNameInput').value = name;
-                $('withdrawBankSelect').value = type;
-            };
-            box.appendChild(btn);
-        });
-    } catch { box.innerHTML = '<div class="stat-label">Không tải được ví liên kết.</div>'; }
-}
-
-$('withdrawBankSelect').addEventListener('change', () => {
-    $('withdrawTypeInput').value = $('withdrawBankSelect').value;
-});
-
-$('withdrawSubmitBtn').addEventListener('click', async () => {
-    if (!S.hdxToken) return toast('Vui lòng đăng nhập', 'error');
-    const type = $('withdrawTypeInput').value.trim();
-    const number = $('withdrawNumberInput').value.trim();
-    const name = $('withdrawNameInput').value.trim().toUpperCase();
-    const amount = parseInt($('withdrawAmountInput').value || '0', 10);
-    const otp = $('withdrawOtpInput').value.trim();
-    if (!type || !number || !name || !amount) return toast('Nhập đủ thông tin rút tiền', 'error');
-    $('withdrawSubmitBtn').disabled = true;
-    $('withdrawSubmitBtn').textContent = 'Đang xử lý...';
-    try {
-        const r = await api('/api/huydaixuvn/lc79/withdraw', {
-            method: 'POST',
-            body: { type, number, name, amount, otp },
-        });
-        if (r.ok && r.data?.trang_thai) {
-            toast(r.data.thong_bao || 'Rút tiền thành công', 'success');
-            if (r.data.current_money != null && S.account) {
-                S.account.vinTotal = r.data.current_money;
-                renderAccount();
-            }
-        } else {
-            toast(r.data?.thong_bao || r.data?.loi || 'Rút tiền thất bại', 'error');
-        }
-    } catch (e) { toast('Lỗi kết nối: ' + e.message, 'error'); }
-    finally {
-        $('withdrawSubmitBtn').disabled = false;
-        $('withdrawSubmitBtn').textContent = 'Xác nhận rút tiền';
-    }
-});
-
-/* ---------------- GIFTCODE ---------------- */
-$('redeemCodeBtn').addEventListener('click', async () => {
-    if (!S.hdxToken) return toast('Vui lòng đăng nhập', 'error');
-    const code = $('giftcodeInput').value.trim().toUpperCase();
-    const msg = $('giftcodeMsg');
-    hide('giftcodeMsg');
-    if (!code) return toast('Vui lòng nhập mã code', 'error');
-    $('redeemCodeBtn').disabled = true;
-    $('redeemCodeBtn').textContent = 'Đang nhập...';
-    try {
-        const r = await api('/api/huydaixuvn/lc79/giftcode', { params: { code } });
-        if (r.ok && r.data?.trang_thai) {
-            msg.className = 'alert alert-success';
-            msg.textContent = r.data.thong_bao || 'Nhập mã thành công!';
-            $('giftcodeInput').value = '';
-        } else {
-            msg.className = 'alert alert-error';
-            msg.textContent = r.data?.loi || r.data?.thong_bao || 'Nhập mã thất bại';
-        }
-        show('giftcodeMsg');
-    } catch (e) {
-        msg.className = 'alert alert-error';
-        msg.textContent = 'Lỗi kết nối: ' + e.message;
-        show('giftcodeMsg');
-    } finally {
-        $('redeemCodeBtn').disabled = false;
-        $('redeemCodeBtn').textContent = 'Nhập code ngay';
-    }
-});
-
-/* ---------------- DOCS ---------------- */
-function updateDocUrls() {
-    const origin = window.location.origin;
-    const base = origin + '/api/huydaixuvn/lc79';
-    const tk = S.hdxToken || 'hdx-{token}';
-    txt('baseOriginCode', origin);
-    const items = [
-        ['1. Login Info', 'GET', `${base}/login?token=${tk}`],
-        ['2. JWT & Access Token', 'GET', `${base}/jwt?token=${tk}`],
-        ['3. VIP Point', 'GET', `${base}/vippoint?token=${tk}`],
-        ['4. Nhập Giftcode', 'GET/POST', `${base}/giftcode?token=${tk}&code=PUNICMCOG`],
-        ['5. Nạp QR (Cash-in)', 'GET/POST', `${base}/cashin?token=${tk}&amount=200000`],
-        ['6. Danh sách ngân hàng', 'GET', `${base}/banks?token=${tk}`],
-        ['7. Ví liên kết', 'GET', `${base}/wallets?token=${tk}`],
-        ['8. Rút tiền', 'POST/GET', `${base}/withdraw?token=${tk}&type=MBB&number=101072011&name=NGUYENVANA&amount=200000&otp=`],
-    ];
-    $('docsList').innerHTML = items.map(([title, method, url], i) => `
-        <div class="doc-item">
-            <div class="row-between">
-                <b style="font-size:13px;">${title}</b>
-                <div style="display:flex;gap:6px;align-items:center;">
-                    <span class="method">${method}</span>
-                    <button class="btn btn-sm btn-outline" data-copy="docUrl${i}">Copy</button>
-                </div>
-            </div>
-            <div id="docUrl${i}" class="token-box mono">${url}</div>
-        </div>
-    `).join('');
-}
-
-(async function boot() {
-    renderAccount();
-    updateDocUrls();
-    await restoreSession();
-})();
-</script>
-</body>
-</html>
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""
+sunwin.py - Standalone SunWin Tai Xiu Login & Session History Collector.
+
+Zero external dependencies (100% Python Standard Library, Python 3.8+).
+Includes:
+  - Dynamic Cocos Creator bundle discovery for HSK (`PersistentNodeController.hw`)
+    and ACS endpoints, with 30-minute in-memory cache and 402 HSK self-healing.
+  - SunWin `/id` HTTP login (`loginWebHash` / `loginHash`), credential validation,
+    JWT parsing, session persistence across restarts, and anti-spam cooldowns.
+  - Pure-Python RFC 6455 WebSocket client (IPv4-first + TCP_NODELAY + TLS SNI)
+    supporting both JSON (`/websocket`) and MessagePack (`/wsbinary`).
+  - MiniGame authentication, `taixiuPlugin` `cmd 1005` previous session history
+    (`htr`) sync, live session updates (`cmd 1003` / `1005` / `1007` / `1956`),
+    heartbeat ping/pong, proactive token refresh, and auto-relogin.
+  - Built-in HTTP JSON API server, one-shot history fetch (`--once`), login-only
+    check (`--login-only`), console live monitor (`--no-server`), and clean
+    importable Python API.
+
+No prediction logic included - strictly authentication and session history.
 """
 
+from __future__ import annotations
 
-def generate_hdx_token() -> str:
-    return f"hdx-{secrets.token_hex(20)}"
+import argparse
+import base64
+import datetime
+import gzip
+import hashlib
+import http.client
+import json
+import os
+import queue
+import re
+import select
+import signal
+import socket
+import ssl
+import struct
+import sys
+import threading
+import time
+import unicodedata
+import urllib.parse
+import zlib
+from dataclasses import dataclass, field
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from typing import Any, Callable, Dict, List, Optional, Tuple, Union
 
 
-def ensure_md5(password: str) -> str:
-    pw = password.strip()
-    if len(pw) == 32 and all(c in '0123456789abcdefABCDEF' for c in pw):
-        return pw.lower()
-    return hashlib.md5(pw.encode('utf-8')).hexdigest()
+# ===================== CONSTANTS =====================
+
+DEFAULT_PROXY_API_URL = "https://sunwin-id-proxy.nguyennhanytbbbb.workers.dev/id"
+DEFAULT_PROXY_WS_JSON = "wss://sunwin-id-proxy.nguyennhanytbbbb.workers.dev/websocket"
+
+DEFAULT_API_URL = "https://api.azhkthg1.net/id"
+DEFAULT_MINI_WS_JSON = "wss://websocket.azhkthg1.net/websocket"
+DEFAULT_MINI_WS_BIN = "wss://websocket.azhkthg1.net/wsbinary"
+DEFAULT_HOST_DOMAIN = "https://cfg.azhkthg1.com/"
+DEFAULT_APP_NAME = "sunprod"
+DEFAULT_BUNDLE_ID = "com.gamebai.sunclub"
+DEFAULT_GAME_CONFIG_VERSION_WEB = 20
+
+DEFAULT_ORIGIN = "https://web.sunwin.wedding/"
+DEFAULT_REFERER = "https://web.sunwin.wedding/"
+DEFAULT_USER_AGENT = (
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+    "AppleWebKit/537.36 (KHTML, like Gecko) "
+    "Chrome/157.0.0.0 Safari/537.36"
+)
+
+CONFIG_BOOTSTRAP_URLS = [
+    "https://raw.githubusercontent.com/code-ngay-code-dem/web_s_config/refs/heads/main/swebv363.json",
+    "https://bitbucket.org/dev_kay_config/web_s_config/raw/cd97f025a3c7f40ef1916a4c7d0cf02877a40253/swebv363.json",
+]
+
+PERSISTENT_CLASS_CID = "c62bdViyN5KdIfEsx7PdAzQ"
+PERSISTENT_PREFAB_PATH = "data/prefabs/persistent"
+DISCOVERY_CACHE_TTL_MS = 30 * 60 * 1000
+
+NON_ACCENT_DISALLOWED_RE = re.compile(
+    r"[\u0300-\u036F\u0111\u0110\u00C0-\u00FF\u0100-\u017F\u0180-\u024F]"
+)
+BASE64_RE = re.compile(r"^[A-Za-z0-9+/=]+$")
+AUTH_NOTICE_RE = re.compile(
+    r"(hết hạn|het han|expired|token|invalid session|unauthorized|đăng nhập|login)",
+    re.IGNORECASE,
+)
+
+# MiniGame WebSocket protocol constants
+MSG_REQ_LOGIN = 1
+MSG_REQ_ZONE_PLUGIN = 6
+MSG_REQ_PING = 7
+
+MSG_RES_LOGIN = 1
+MSG_RES_EXTENSION = 5
+MSG_RES_PING = 6
+
+TAIXIU_CMD_START_GAME = 1002
+TAIXIU_CMD_SHOW_RESULT = 1003
+TAIXIU_CMD_SUBSCRIBE_INFO = 1005
+TAIXIU_CMD_SESSION_ANALYTIC = 1007
+GLOBAL_CMD_ERROR_MESSAGE = 1
+
+DEFAULT_ENTRY_AUTHOR_ID = "@ThienNhanVn"
+
+CORS_HEADERS = {
+    "Access-Control-Allow-Origin": "*",
+    "Access-Control-Allow-Methods": "GET, POST, DELETE, OPTIONS",
+    "Access-Control-Allow-Headers": "Content-Type, Authorization, X-Requested-With",
+}
 
 
-def decode_session_key(session_key: str) -> dict:
-    if not session_key:
-        return {}
+# ===================== UTILITY HELPERS =====================
+
+def now_ms() -> int:
+    return int(time.time() * 1000)
+
+
+def iso_now_utc() -> str:
+    return (
+        datetime.datetime.now(datetime.timezone.utc)
+        .isoformat(timespec="milliseconds")
+        .replace("+00:00", "Z")
+    )
+
+
+def format_epoch_ms(ms: Optional[Union[int, float]]) -> str:
+    if not ms:
+        return ""
     try:
-        padded = session_key + '=' * (-len(session_key) % 4)
-        decoded_str = base64.b64decode(padded).decode('utf-8')
-        return json.loads(decoded_str)
+        dt = datetime.datetime.fromtimestamp(float(ms) / 1000.0)
+        return dt.strftime("%d/%m/%Y %H:%M:%S")
     except Exception:
-        return {}
+        return str(ms)
 
 
-def parse_json_safe(resp):
-    text = (resp.text or '').strip()
-    if not text:
-        return None, f'Phản hồi rỗng (HTTP {resp.status_code})'
+def to_finite_dice(value: Any) -> Optional[int]:
+    if value is None or isinstance(value, bool) or value == "":
+        return None
     try:
-        return resp.json(), None
-    except ValueError:
-        return None, f'Phản hồi không phải JSON (HTTP {resp.status_code}): {text[:200]}'
+        num = float(value)
+    except (TypeError, ValueError):
+        return None
+    if num != num or num in (float("inf"), float("-inf")):
+        return None
+    return int(num) if num.is_integer() else int(round(num))
 
 
-# ---------------- VIP LOGIC ----------------
+def get_tai_xiu(d1: int, d2: int, d3: int) -> str:
+    return "Tài" if (int(d1) + int(d2) + int(d3)) >= 11 else "Xỉu"
 
-def normalize_ranks(raw_ranks, fallback_ranks=None) -> list:
-    for cand in (raw_ranks, fallback_ranks, DEFAULT_RANKS):
-        if not isinstance(cand, (list, tuple)) or len(cand) < 2:
-            continue
+
+def _env_bool(name: str, default: bool = False) -> bool:
+    raw = os.environ.get(name)
+    if raw is None:
+        return default
+    return raw.strip().lower() in ("1", "true", "yes", "on")
+
+
+def _configure_stdio_utf8() -> None:
+    for stream in (sys.stdout, sys.stderr):
+        reconfigure = getattr(stream, "reconfigure", None)
+        if callable(reconfigure):
+            try:
+                reconfigure(encoding="utf-8", errors="replace")
+            except Exception:
+                pass
+
+
+# ===================== EXCEPTIONS =====================
+
+class SunWinError(Exception):
+    """Base error for SunWin client operations."""
+
+
+class SunWinAuthError(SunWinError):
+    """Authentication error returned by SunWin `/id` or cooldown protection."""
+
+    def __init__(
+        self,
+        message: str,
+        *,
+        http_status: Optional[int] = None,
+        app_status: Optional[int] = None,
+        otp_required: bool = False,
+        cooldown_ms: int = 0,
+        is_cooldown: bool = False,
+    ) -> None:
+        super().__init__(message)
+        self.http_status = http_status
+        self.app_status = app_status
+        self.otp_required = otp_required
+        self.cooldown_ms = cooldown_ms
+        self.is_cooldown = is_cooldown
+
+
+class WebSocketHandshakeError(SunWinError):
+    """Raised when RFC 6455 HTTP upgrade fails (e.g. HTTP 401 or 403)."""
+
+    def __init__(self, message: str, status_code: int = 0) -> None:
+        super().__init__(message)
+        self.status_code = status_code
+
+
+# ===================== CONFIGURATION =====================
+
+@dataclass
+class SunWinConfig:
+    """Configuration for SunWin authentication, WebSocket, and history storage."""
+
+    username: str = field(default_factory=lambda: os.environ.get("SUNWIN_USERNAME", "ThienNhanVn111"))
+    password: str = field(default_factory=lambda: os.environ.get("SUNWIN_PASSWORD", "nhan123"))
+    platform_id: int = field(default_factory=lambda: int(os.environ.get("SUNWIN_PLATFORM_ID", "4") or "4"))
+    device_id: str = field(default_factory=lambda: os.environ.get("SUNWIN_DEVICE_ID", ""))
+    brand: str = field(default_factory=lambda: os.environ.get("SUNWIN_BRAND", "sun.win"))
+    hw: str = field(default_factory=lambda: os.environ.get("SUNWIN_HW", ""))
+    hsk: str = field(default_factory=lambda: os.environ.get("SUNWIN_HSK", ""))
+
+    # Default Cloudflare Worker proxy endpoints (matching config.js).
+    # Set api_url="" and mini_ws_json_url="" (or use --direct) to use ACS / direct SunWin endpoints.
+    api_url: str = field(default_factory=lambda: os.environ.get("SUNWIN_API_URL", DEFAULT_PROXY_API_URL))
+    mini_ws_json_url: str = field(default_factory=lambda: os.environ.get("SUNWIN_WS_URL", DEFAULT_PROXY_WS_JSON))
+    mini_ws_binary_url: str = field(default_factory=lambda: os.environ.get("SUNWIN_WS_BIN_URL", ""))
+    ws_url_override: str = ""
+    proxy_key: str = field(default_factory=lambda: os.environ.get("SUNWIN_PROXY_KEY", ""))
+    binary: bool = field(default_factory=lambda: _env_bool("SUNWIN_BINARY", False))
+    skip_acs: bool = False
+    skip_discovery_cache: bool = False
+    verify_ssl: bool = True
+
+    # Lifecycle & anti-spam timings (milliseconds)
+    proactive_refresh_margin_ms: int = field(
+        default_factory=lambda: int(os.environ.get("SUNWIN_REFRESH_MARGIN_MS", "90000") or "90000")
+    )
+    heartbeat_interval_ms: int = 15000
+    pong_timeout_ms: int = 20000
+    reconnect_base_ms: int = 1500
+    reconnect_max_ms: int = 15000
+    min_relogin_interval_ms: int = 15000
+    login_backoff_base_ms: int = 30000
+    waf_cooldown_base_ms: int = 60000
+    login_backoff_max_ms: int = 300000
+    handshake_timeout_ms: int = 20000
+    http_timeout_ms: int = 12000
+
+    # Persistence settings
+    persist_session: bool = True
+    persist_history: bool = True
+    session_file: Optional[str] = None
+    history_file: Optional[str] = None
+    max_history: int = 100
+    author_id: str = DEFAULT_ENTRY_AUTHOR_ID
+
+
+# ===================== LOW-LATENCY IPv4-FIRST SOCKET & HTTP CLIENT =====================
+
+def connect_ipv4_first(
+    host: str,
+    port: int,
+    timeout: float = 10.0,
+    *,
+    use_tls: bool = False,
+    verify_ssl: bool = True,
+) -> socket.socket:
+    """
+    Create a TCP (or TLS) socket preferring IPv4 over IPv6 (with IPv6 fallback)
+    and TCP_NODELAY enabled to eliminate ISP IPv6 stalls to Cloudflare.
+    """
+    infos = socket.getaddrinfo(host, port, 0, socket.SOCK_STREAM)
+    ipv4 = [i for i in infos if i[0] == socket.AF_INET]
+    other = [i for i in infos if i[0] != socket.AF_INET]
+    ordered = ipv4 + other if ipv4 else infos
+
+    last_err: Optional[Exception] = None
+    raw_sock: Optional[socket.socket] = None
+
+    for family, socktype, proto, _, sockaddr in ordered:
+        s: Optional[socket.socket] = None
         try:
-            vals = [float(x) for x in cand]
-        except (TypeError, ValueError):
-            continue
-        if vals[0] == 0 and all(vals[i] <= vals[i + 1] for i in range(len(vals) - 1)):
-            return vals
-    return [float(x) for x in DEFAULT_RANKS]
-
-
-def derive_level_from_point(point: float, ranks: list) -> int:
-    level = 1
-    for i, r in enumerate(ranks):
-        if point >= r:
-            level = i + 1
-        else:
+            s = socket.socket(family, socktype, proto)
+            s.settimeout(timeout)
+            try:
+                s.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+            except OSError:
+                pass
+            s.connect(sockaddr)
+            raw_sock = s
             break
-    return max(1, min(level, len(ranks)))
+        except OSError as exc:
+            last_err = exc
+            if s is not None:
+                try:
+                    s.close()
+                except OSError:
+                    pass
 
+    if raw_sock is None:
+        raise last_err or OSError(f"Không kết nối được tới {host}:{port}")
 
-def compute_vip_progress(point, cur_level, ranks):
-    max_level = len(ranks)
-    cur_level = max(1, min(int(cur_level), max_level))
-    if cur_level < max_level:
-        current_floor = ranks[cur_level - 1]
-        next_target = ranks[cur_level]
-        next_level = cur_level + 1
-        points_needed = max(0.0, next_target - point)
-        span = max(1.0, next_target - current_floor)
-        progress_pct = min(100.0, max(0.0, ((point - current_floor) / span) * 100.0))
-    else:
-        current_floor = ranks[max_level - 1]
-        next_target = ranks[max_level - 1]
-        next_level = cur_level
-        points_needed = 0.0
-        progress_pct = 100.0
-    return cur_level, next_level, current_floor, next_target, points_needed, progress_pct
+    if not use_tls:
+        return raw_sock
 
-
-def fetch_vippoint(access_token, jwt_token, fallback_level=0, fallback_ranks=None):
-    params = {'cp': 'R', 'cl': 'R', 'pf': 'ios', 'at': access_token}
-    headers = {**COMMON_HEADERS, 'Host': 'wlb.tele68.com', 'Authorization': f'Bearer {jwt_token}'}
-    resp = requests.get(VIPPOINT_URL, params=params, headers=headers, timeout=15)
-    vip_json, err = parse_json_safe(resp)
-    if vip_json is None:
-        raise ValueError(err)
-    if resp.status_code >= 400:
-        raise ValueError(vip_json.get('message') or f'HTTP {resp.status_code}')
-    ranks = normalize_ranks(vip_json.get('ranks'), fallback_ranks)
-    point = float(vip_json.get('point', 0) or 0)
-    point_exchangeable = float(vip_json.get('pointExchangeable', 0) or 0)
-    raw_level = vip_json.get('level')
-    cur_level = int(raw_level) if raw_level is not None else int(fallback_level or 1)
-    if point > 0:
-        cur_level = derive_level_from_point(point, ranks)
-    cur_level, next_level, current_floor, next_target, points_needed, progress_pct = compute_vip_progress(point, cur_level, ranks)
-    return {
-        'level': cur_level, 'nextLevel': next_level, 'currentFloor': current_floor,
-        'nextTarget': next_target, 'point': point, 'pointExchangeable': point_exchangeable,
-        'pointsNeeded': round(points_needed, 5), 'progressPercent': round(progress_pct, 2),
-        'ranks': ranks,
-        'bonusAmount': vip_json.get('bonusAmount', []),
-        'exchangeRatio': vip_json.get('exchangeRatio', []),
-        'bonusClaimed': vip_json.get('bonusClaimed', []),
-    }
-
-
-def build_fallback_vip(level, ranks, point=0.0):
-    ranks = normalize_ranks(ranks)
-    point = float(point or 0)
-    cur_level = int(level or 1)
-    if point > 0:
-        cur_level = derive_level_from_point(point, ranks)
-    cur_level, next_level, current_floor, next_target, points_needed, progress_pct = compute_vip_progress(point, cur_level, ranks)
-    return {
-        'level': cur_level, 'nextLevel': next_level, 'currentFloor': current_floor,
-        'nextTarget': next_target, 'point': point, 'pointExchangeable': 0.0,
-        'pointsNeeded': round(points_needed, 5), 'progressPercent': round(progress_pct, 2),
-        'ranks': ranks, 'bonusAmount': [], 'exchangeRatio': [], 'bonusClaimed': [],
-    }
-
-
-# ---------------- LOGIN / JWT ----------------
-
-def perform_login(username, password):
-    pw_md5 = ensure_md5(password)
-    params = {'c': '3', 'un': username.strip(), 'pw': pw_md5, 'cp': 'R', 'cl': 'R', 'pf': 'ios', 'at': ''}
-    resp = requests.get(LOGIN_URL, params=params, headers=COMMON_HEADERS, timeout=15)
-    data, err = parse_json_safe(resp)
-    if data is None:
-        return {
-            'success': False,
-            'errorCode': resp.status_code,
-            'message': 'Máy chủ đăng nhập trả về dữ liệu lỗi.',
-            'detail': err,
-        }
-    if resp.status_code >= 400 or not data.get('success'):
-        err_code = data.get('errorCode', resp.status_code)
-        err_msg = data.get('message') or f'Đăng nhập thất bại (Mã lỗi: {err_code})'
-        return {
-            'success': False,
-            'errorCode': err_code,
-            'message': err_msg,
-            'detail': json.dumps(data, ensure_ascii=False)[:300] if not data.get('message') else '',
-        }
-    access_token = (data.get('accessToken') or '').strip()
-    if not access_token:
-        return {
-            'success': False,
-            'errorCode': 'NO_ACCESS_TOKEN',
-            'message': 'Không nhận được accessToken từ LC79.',
-            'detail': json.dumps(data, ensure_ascii=False)[:300],
-        }
-    session_key = data.get('sessionKey', '')
-    session_info = decode_session_key(session_key)
-    nickname = session_info.get('nickname') or username.strip()
-    return {
-        'success': True,
-        'nickname': nickname,
-        'accessToken': access_token,
-        'sessionKey': session_key,
-        'curLevel': data.get('curLevel', 0),
-        'levelRatio': data.get('levelRatio') or DEFAULT_RANKS,
-        'account': {
-            'nickname': nickname,
-            'vinTotal': session_info.get('vinTotal', 0),
-            'xuTotal': session_info.get('xuTotal', 0),
-            'sessionVippoint': session_info.get('vippoint', 0),
-            'ipAddress': session_info.get('ipAddress', ''),
-            'createTime': session_info.get('createTime', ''),
-        },
-    }
-
-
-def fetch_jwt_token(nickname, access_token):
-    if not nickname or not access_token:
-        return {'success': False, 'message': 'Thiếu nickName hoặc accessToken.'}
-    headers = {**JSON_HEADERS, 'Host': 'wlb.tele68.com', 'Authorization': 'Bearer null'}
-    payload = {'nickName': nickname, 'accessToken': access_token}
-    resp = requests.post(AUTH_LOGIN_URL, json=payload, headers=headers, timeout=15)
-    data, err = parse_json_safe(resp)
-    if data is None:
-        return {
-            'success': False,
-            'message': 'Máy chủ JWT trả về dữ liệu lỗi.',
-            'detail': err,
-        }
-    jwt_token = data.get('token')
-    if not jwt_token and isinstance(data.get('data'), dict):
-        jwt_token = data['data'].get('token')
-    if resp.status_code >= 400 or not jwt_token:
-        return {
-            'success': False,
-            'message': data.get('message') or f'Không nhận được JWT token (HTTP {resp.status_code}).',
-            'detail': json.dumps(data, ensure_ascii=False)[:300],
-            'raw': data,
-        }
-    return {'success': True, 'jwtToken': jwt_token, 'raw': data}
-
-
-# ---------------- GIFTCODE / BANK / WALLET / WITHDRAW / CASHIN ----------------
-
-def redeem_giftcode(access_token, jwt_token, code):
-    code = (code or '').strip().upper()
-    if not code:
-        return {'success': False, 'statusCode': 400, 'message': 'Vui lòng nhập mã code LC79.', 'error': 'Bad Request'}
-    params = {'cp': 'R', 'cl': 'R', 'pf': 'ios', 'at': access_token}
-    headers = {**JSON_HEADERS, 'Host': 'gameapi.tele68.com', 'Authorization': f'Bearer {jwt_token}'}
-    resp = requests.post(GIFTCODE_URL, params=params, json={'code': code, 'captcha': ''}, headers=headers, timeout=15)
-    data, err = parse_json_safe(resp)
-    if data is None:
-        return {'success': False, 'statusCode': resp.status_code, 'message': f'Phản hồi không hợp lệ ({err})', 'error': 'Invalid Response'}
-    status_code = data.get('statusCode', resp.status_code)
-    is_ok = (resp.status_code == 200 and status_code in (None, 200) and not data.get('error'))
-    return {'success': bool(is_ok), 'statusCode': status_code,
-            'message': data.get('message') or ('Nhập mã thành công!' if is_ok else 'Nhập mã thất bại.'),
-            'error': data.get('error', '' if is_ok else 'Bad Request'), 'data': data}
-
-
-def fetch_list_banks(access_token, jwt_token):
-    params = {'cp': 'R', 'cl': 'R', 'pf': 'ios', 'at': access_token}
-    headers = {**COMMON_HEADERS, 'Host': 'wlb.tele68.com'}
-    if jwt_token:
-        headers['Authorization'] = f'Bearer {jwt_token}'
     try:
-        resp = requests.get(LIST_BANK_URL, params=params, headers=headers, timeout=15)
-    except requests.RequestException as exc:
-        return {'success': False, 'error': f'Lỗi list-bank: {exc}', 'data': []}
-    data, err = parse_json_safe(resp)
-    if data is None:
-        return {'success': False, 'error': f'list-bank: {err}', 'data': []}
-    if isinstance(data, list):
-        return {'success': True, 'data': data}
-    if isinstance(data, dict):
-        for k in ('data', 'banks', 'listBank', 'bankList', 'list'):
-            if isinstance(data.get(k), list):
-                return {'success': True, 'data': data[k]}
-    return {'success': False, 'error': 'list-bank: format unknown', 'data': []}
-
-
-def fetch_linked_wallets(access_token, jwt_token):
-    if not jwt_token:
-        return {'success': False, 'error': 'Thiếu jwt_token', 'data': []}
-    params = {'type': 'bank', 'cp': 'R', 'cl': 'R', 'pf': 'ios', 'at': access_token}
-    headers = {**COMMON_HEADERS, 'Host': 'gameapi.tele68.com', 'Authorization': f'Bearer {jwt_token}'}
-    try:
-        resp = requests.get(WALLET_USED_URL, params=params, headers=headers, timeout=15)
-    except requests.RequestException as exc:
-        return {'success': False, 'error': f'Lỗi wallet-used: {exc}', 'data': []}
-    if resp.status_code in (200, 204) and not (resp.text or '').strip():
-        return {'success': True, 'data': []}
-    data, err = parse_json_safe(resp)
-    if data is None:
-        return {'success': False, 'error': f'wallet-used: {err}', 'data': []}
-    if isinstance(data, list):
-        return {'success': True, 'data': data}
-    if isinstance(data, dict):
-        for k in ('data', 'wallets', 'walletUsed', 'list'):
-            if isinstance(data.get(k), list):
-                return {'success': True, 'data': data[k]}
-    return {'success': False, 'error': 'wallet-used: format unknown', 'data': []}
-
-
-def perform_withdraw(access_token, jwt_token, bank_type, number, name, amount, otp=''):
-    bank_type = (bank_type or '').strip().upper()
-    number = (number or '').strip()
-    name = (name or '').strip().upper()
-    otp = (otp or '').strip()
-    if not bank_type or not number or not name or not amount or int(amount) <= 0:
-        return {'success': False, 'code': 400, 'message': 'Thiếu thông tin rút tiền.', 'current_money': None, 'raw': {}}
-    params = {'cp': 'R', 'cl': 'R', 'pf': 'ios', 'at': access_token}
-    headers = {**JSON_HEADERS, 'Host': 'gameapi.tele68.com', 'Authorization': f'Bearer {jwt_token}'}
-    payload = {'type': bank_type, 'number': number, 'name': name, 'amount': int(amount), 'otp': otp}
-    try:
-        resp = requests.post(CASHOUT_BANK_URL, params=params, json=payload, headers=headers, timeout=15)
-    except requests.RequestException as exc:
-        return {'success': False, 'code': -1, 'message': f'Lỗi cash-out: {exc}', 'current_money': None, 'raw': {}}
-    data, err = parse_json_safe(resp)
-    if data is None:
-        return {'success': False, 'code': resp.status_code, 'message': f'Phản hồi không hợp lệ ({err})', 'current_money': None, 'raw': {}}
-    code = data.get('code')
-    message = data.get('message', '')
-    current_money = data.get('current_money')
-    is_ok = (resp.status_code in (200, 201) and (code is None or (isinstance(code, (int, float)) and code >= 0))
-             and not any(bad in (message or '').lower() for bad in ('chưa đủ điều kiện', 'không hợp lệ', 'thất bại', 'lỗi', 'không đủ')))
-    return {'success': bool(is_ok), 'code': code,
-            'message': message or ('Rút tiền thành công!' if is_ok else 'Rút tiền thất bại.'),
-            'current_money': current_money, 'raw': data}
-
-
-def perform_cashin(access_token, jwt_token, amount):
-    if not amount or int(amount) <= 0:
-        return {'success': False, 'code': 400, 'message': 'Số tiền nạp phải lớn hơn 0.', 'data': {}}
-    params = {'amount': int(amount), 'cp': 'R', 'cl': 'R', 'pf': 'ios', 'at': access_token}
-    headers = {**COMMON_HEADERS, 'Host': 'gameapi.tele68.com', 'Authorization': f'Bearer {jwt_token}'}
-    try:
-        resp = requests.get(CASHIN_BANK_URL, params=params, headers=headers, timeout=15)
-    except requests.RequestException as exc:
-        return {'success': False, 'code': -1, 'message': f'Lỗi cash-in: {exc}', 'data': {}}
-    data, err = parse_json_safe(resp)
-    if data is None:
-        return {'success': False, 'code': resp.status_code, 'message': f'Phản hồi không hợp lệ ({err})', 'data': {}}
-    code = data.get('code')
-    message = data.get('message', '')
-    payload_data = data.get('data') if isinstance(data.get('data'), dict) else {}
-    is_ok = (resp.status_code in (200, 201) and (code == 0 or code is None or (isinstance(code, (int, float)) and code >= 0)) and bool(payload_data))
-    return {'success': bool(is_ok), 'code': code,
-            'message': message or ('Tạo mã QR thành công!' if is_ok else 'Tạo mã QR thất bại.'),
-            'data': payload_data, 'raw': data}
-
-
-# ---------------- PAYLOADS / SESSION ----------------
-
-def build_compact_vip_payload(session_record):
-    acc = session_record['account']
-    vip = session_record['vip']
-    return {
-        'trang_thai': True, 'api_version': API_VERSION,
-        'tai_khoan': acc.get('nickname', ''),
-        'so_du_vin': acc.get('vinTotal', 0), 'so_du_xu': acc.get('xuTotal', 0),
-        'vip_hien_tai': vip.get('level', 1), 'vip_tiep_theo': vip.get('nextLevel', 1),
-        'moc_vip_hien_tai': vip.get('currentFloor', 0),
-        'diem_vippoint': vip.get('point', 0), 'diem_doi_thuong': vip.get('pointExchangeable', 0),
-        'diem_can_len_vip': vip.get('pointsNeeded', 0), 'moc_vip_tiep_theo': vip.get('nextTarget', 0),
-        'tien_do_phan_tram': vip.get('progressPercent', 0),
-        'access_token': session_record['tokens'].get('accessToken', ''),
-        'jwt_token': session_record['tokens'].get('jwtToken', ''),
-    }
-
-
-def get_session_by_token():
-    token = (request.args.get('token') or request.headers.get('X-HDX-Token') or '').strip()
-    if not token:
-        return None, (jsonify({'trang_thai': False, 'loi': 'Thieu tham so token', 'success': False}), 400)
-    record = SESSION_STORE.get(token)
-    if not record:
-        return None, (jsonify({'trang_thai': False, 'loi': 'Token khong hop le hoac het phien', 'success': False}), 401)
-    return record, None
-
-
-# ---------------- ROUTES ----------------
-
-@app.after_request
-def add_no_cache(resp):
-    if request.path == '/' or request.path.endswith('.html'):
-        resp.headers['Cache-Control'] = 'no-store, no-cache, must-revalidate, max-age=0'
-        resp.headers['Pragma'] = 'no-cache'
-        resp.headers['Expires'] = '0'
-    return resp
-
-
-@app.route('/')
-def index():
-    return Response(HTML_PAGE, mimetype='text/html; charset=utf-8')
-
-
-@app.route('/api/health', methods=['GET'])
-def api_health():
-    return jsonify({'ok': True, 'api_version': API_VERSION})
-
-
-@app.route('/api/login', methods=['POST'])
-def api_login():
-    payload = request.get_json(silent=True) or {}
-    username = (payload.get('username') or payload.get('un') or '').strip()
-    password = (payload.get('password') or payload.get('pw') or '').strip()
-    if not username or not password:
-        return jsonify({'success': False, 'message': 'Vui lòng nhập đầy đủ tài khoản và mật khẩu.'}), 400
-    try:
-        login_res = perform_login(username, password)
-        if not login_res.get('success'):
-            return jsonify(login_res), 401
-        token_res = fetch_jwt_token(login_res['nickname'], login_res['accessToken'])
-        if not token_res.get('success'):
-            return jsonify(token_res), 401
+        ctx = ssl.create_default_context()
+        if not verify_ssl:
+            ctx.check_hostname = False
+            ctx.verify_mode = ssl.CERT_NONE
+        return ctx.wrap_socket(raw_sock, server_hostname=host)
+    except Exception:
         try:
-            vip_data = fetch_vippoint(login_res['accessToken'], token_res['jwtToken'], login_res['curLevel'], login_res['levelRatio'])
-        except Exception:
-            vip_data = build_fallback_vip(login_res['curLevel'], login_res['levelRatio'], login_res['account'].get('sessionVippoint', 0) or 0)
-        hdx_token = generate_hdx_token()
-        SESSION_STORE[hdx_token] = {
-            'hdxToken': hdx_token, 'account': login_res['account'], 'vip': vip_data,
-            'tokens': {'accessToken': login_res['accessToken'], 'jwtToken': token_res['jwtToken']},
+            raw_sock.close()
+        except OSError:
+            pass
+        raise
+
+
+class _IPv4HTTPConnection(http.client.HTTPConnection):
+    def connect(self) -> None:
+        self.sock = connect_ipv4_first(self.host, self.port, self.timeout or 10.0, use_tls=False)
+
+
+class _IPv4HTTPSConnection(http.client.HTTPSConnection):
+    def __init__(self, host: str, port: Optional[int] = None, timeout: float = 10.0, verify_ssl: bool = True):
+        super().__init__(host, port=port, timeout=timeout)
+        self._verify_ssl = verify_ssl
+
+    def connect(self) -> None:
+        self.sock = connect_ipv4_first(
+            self.host,
+            self.port,
+            self.timeout or 10.0,
+            use_tls=True,
+            verify_ssl=self._verify_ssl,
+        )
+
+
+def _decode_http_body(raw: bytes, content_encoding: str) -> str:
+    enc = (content_encoding or "").lower().strip()
+    if enc in ("gzip", "x-gzip"):
+        data = gzip.decompress(raw)
+    elif enc == "deflate":
+        try:
+            data = zlib.decompress(raw)
+        except zlib.error:
+            data = zlib.decompress(raw, -zlib.MAX_WBITS)
+    else:
+        data = raw
+    return data.decode("utf-8", errors="replace")
+
+
+DEFAULT_HTTP_HEADERS = {
+    "User-Agent": DEFAULT_USER_AGENT,
+    "Accept": "application/json, text/plain, */*",
+    "Accept-Encoding": "gzip, deflate",
+    "Connection": "close",
+}
+
+
+def http_request(
+    url: str,
+    *,
+    method: str = "GET",
+    headers: Optional[Dict[str, str]] = None,
+    body: Optional[Union[str, bytes]] = None,
+    timeout_ms: int = 10000,
+    verify_ssl: bool = True,
+    max_redirects: int = 5,
+) -> Dict[str, Any]:
+    """
+    Execute an HTTP/HTTPS request using IPv4-first sockets and return:
+    `{"status_code": int, "headers": dict[str, str], "body": str}`.
+    """
+    current_url = url
+    current_method = method.upper()
+    current_body: Optional[bytes]
+    if body is None:
+        current_body = None
+    elif isinstance(body, bytes):
+        current_body = body
+    else:
+        current_body = str(body).encode("utf-8")
+
+    timeout_s = max(0.5, float(timeout_ms) / 1000.0)
+    custom_headers = dict(headers or {})
+
+    for hop in range(max_redirects + 1):
+        parsed = urllib.parse.urlsplit(current_url)
+        if parsed.scheme not in ("http", "https"):
+            raise ValueError(f"Unsupported URL scheme: {parsed.scheme}")
+
+        host = parsed.hostname or ""
+        is_https = parsed.scheme == "https"
+        port = parsed.port or (443 if is_https else 80)
+        path_qs = parsed.path or "/"
+        if parsed.query:
+            path_qs += "?" + parsed.query
+
+        req_headers: Dict[str, str] = dict(DEFAULT_HTTP_HEADERS)
+        # Override defaults case-insensitively
+        lower_to_key = {k.lower(): k for k in req_headers}
+        for hk, hv in custom_headers.items():
+            if hv is None:
+                continue
+            existing = lower_to_key.get(hk.lower())
+            if existing and existing != hk:
+                del req_headers[existing]
+            req_headers[hk] = str(hv)
+            lower_to_key[hk.lower()] = hk
+
+        if current_body is not None and "content-length" not in {k.lower() for k in req_headers}:
+            req_headers["Content-Length"] = str(len(current_body))
+
+        conn: http.client.HTTPConnection
+        if is_https:
+            conn = _IPv4HTTPSConnection(host, port=port, timeout=timeout_s, verify_ssl=verify_ssl)
+        else:
+            conn = _IPv4HTTPConnection(host, port=port, timeout=timeout_s)
+
+        try:
+            conn.request(current_method, path_qs, body=current_body, headers=req_headers)
+            resp = conn.getresponse()
+            raw_bytes = resp.read()
+            status_code = resp.status
+            resp_headers = {k.lower(): v for k, v in resp.getheaders()}
+        finally:
+            try:
+                conn.close()
+            except Exception:
+                pass
+
+        location = resp_headers.get("location")
+        if location and status_code in (301, 302, 303, 307, 308) and hop < max_redirects:
+            current_url = urllib.parse.urljoin(current_url, location)
+            if status_code == 303 or (status_code in (301, 302) and current_method == "POST"):
+                current_method = "GET"
+                current_body = None
+                custom_headers = {
+                    k: v for k, v in custom_headers.items() if k.lower() not in ("content-type", "content-length")
+                }
+            continue
+
+        text = _decode_http_body(raw_bytes, resp_headers.get("content-encoding", ""))
+        return {
+            "status_code": status_code,
+            "headers": resp_headers,
+            "body": text,
         }
-        return jsonify({'success': True, 'api_version': API_VERSION, 'hdxToken': hdx_token,
-                        'account': login_res['account'], 'vip': vip_data,
-                        'tokens': {'accessToken': login_res['accessToken'], 'jwtToken': token_res['jwtToken']}})
-    except requests.RequestException as exc:
-        return jsonify({'success': False, 'message': 'Lỗi kết nối LC79.', 'detail': str(exc)}), 502
-    except Exception as exc:
-        return jsonify({'success': False, 'message': 'Lỗi xử lý.', 'detail': str(exc)}), 500
+
+    raise SunWinError("Quá số lần redirect tối đa")
 
 
-@app.route('/api/restore', methods=['POST'])
-def api_restore():
-    body = request.get_json(silent=True) or {}
-    access = (body.get('accessToken') or '').strip()
-    jwt = (body.get('jwtToken') or '').strip()
-    nickname = (body.get('nickname') or '').strip()
-    if not access or not jwt or not nickname:
-        return jsonify({'success': False, 'message': 'Thiếu token để khôi phục phiên.'}), 400
-    try:
-        vip_data = fetch_vippoint(access, jwt, fallback_level=1, fallback_ranks=DEFAULT_RANKS)
-    except Exception as exc:
-        return jsonify({'success': False, 'message': 'Token đã hết hạn hoặc không hợp lệ.', 'detail': str(exc)}), 401
-    acc_in = body.get('account') if isinstance(body.get('account'), dict) else {}
-    account = {
-        'nickname': nickname,
-        'vinTotal': acc_in.get('vinTotal', 0),
-        'xuTotal': acc_in.get('xuTotal', 0),
-        'sessionVippoint': acc_in.get('sessionVippoint', 0),
-        'ipAddress': acc_in.get('ipAddress', ''),
-        'createTime': acc_in.get('createTime', ''),
+def fetch_json(
+    url: str,
+    *,
+    timeout_ms: int = 10000,
+    headers: Optional[Dict[str, str]] = None,
+    verify_ssl: bool = True,
+    http_request_fn: Callable[..., Dict[str, Any]] = http_request,
+) -> Any:
+    res = http_request_fn(url, method="GET", headers=headers, timeout_ms=timeout_ms, verify_ssl=verify_ssl)
+    code = int(res.get("status_code", 0))
+    if code < 200 or code >= 400:
+        err = SunWinError(f"HTTP {code}")
+        err.status_code = code  # type: ignore[attr-defined]
+        raise err
+    return json.loads(res["body"])
+
+
+# ===================== MESSAGEPACK CODEC =====================
+
+def encode_msgpack(value: Any) -> bytes:
+    """Encode Python values into compact MessagePack bytes (SunWin /wsbinary compatible)."""
+    parts: List[bytes] = []
+
+    def write_float64(num: float) -> None:
+        parts.append(struct.pack(">Bd", 0xCB, num))
+
+    def write_int(num: int) -> None:
+        if num >= 0:
+            if num <= 0x7F:
+                parts.append(bytes([num]))
+            elif num <= 0xFF:
+                parts.append(bytes([0xCC, num]))
+            elif num <= 0xFFFF:
+                parts.append(struct.pack(">BH", 0xCD, num))
+            elif num <= 0xFFFFFFFF:
+                parts.append(struct.pack(">BI", 0xCE, num))
+            elif num <= 0xFFFFFFFFFFFFFFFF:
+                parts.append(struct.pack(">BQ", 0xCF, num))
+            else:
+                write_float64(float(num))
+            return
+
+        if num >= -32:
+            parts.append(bytes([num & 0xFF]))
+        elif num >= -128:
+            parts.append(struct.pack(">Bb", 0xD0, num))
+        elif num >= -32768:
+            parts.append(struct.pack(">Bh", 0xD1, num))
+        elif num >= -2147483648:
+            parts.append(struct.pack(">Bi", 0xD2, num))
+        elif num >= -9223372036854775808:
+            parts.append(struct.pack(">Bq", 0xD3, num))
+        else:
+            write_float64(float(num))
+
+    def write_str(text: str) -> None:
+        raw = text.encode("utf-8")
+        ln = len(raw)
+        if ln <= 31:
+            parts.append(bytes([0xA0 | ln]))
+        elif ln <= 0xFF:
+            parts.append(bytes([0xD9, ln]))
+        elif ln <= 0xFFFF:
+            parts.append(struct.pack(">BH", 0xDA, ln))
+        else:
+            parts.append(struct.pack(">BI", 0xDB, ln))
+        parts.append(raw)
+
+    def write_len_header(ln: int, fix_base: int, mask16: int, mask32: int) -> None:
+        if ln <= 15:
+            parts.append(bytes([fix_base | ln]))
+        elif ln <= 0xFFFF:
+            parts.append(struct.pack(">BH", mask16, ln))
+        else:
+            parts.append(struct.pack(">BI", mask32, ln))
+
+    def encode_any(val: Any) -> None:
+        if val is None:
+            parts.append(b"\xc0")
+        elif isinstance(val, bool):
+            parts.append(b"\xc3" if val else b"\xc2")
+        elif isinstance(val, int):
+            write_int(val)
+        elif isinstance(val, float):
+            write_float64(val)
+        elif isinstance(val, str):
+            write_str(val)
+        elif isinstance(val, (bytes, bytearray, memoryview)):
+            raw = bytes(val)
+            ln = len(raw)
+            if ln <= 0xFF:
+                parts.append(bytes([0xC4, ln]))
+            elif ln <= 0xFFFF:
+                parts.append(struct.pack(">BH", 0xC5, ln))
+            else:
+                parts.append(struct.pack(">BI", 0xC6, ln))
+            parts.append(raw)
+        elif isinstance(val, (list, tuple)):
+            write_len_header(len(val), 0x90, 0xDC, 0xDD)
+            for item in val:
+                encode_any(item)
+        elif isinstance(val, dict):
+            write_len_header(len(val), 0x80, 0xDE, 0xDF)
+            for k, v in val.items():
+                write_str(str(k))
+                encode_any(v)
+        else:
+            write_str(str(val))
+
+    encode_any(value)
+    return b"".join(parts)
+
+
+def decode_msgpack(data: Union[bytes, bytearray, memoryview]) -> Any:
+    """Decode MessagePack bytes into Python values."""
+    buf = bytes(data)
+    length = len(buf)
+    offset = 0
+
+    def ensure(n: int) -> None:
+        if offset + n > length:
+            raise ValueError("Truncated MessagePack payload")
+
+    def read_str(n: int) -> str:
+        nonlocal offset
+        ensure(n)
+        out = buf[offset : offset + n].decode("utf-8", errors="replace")
+        offset += n
+        return out
+
+    def read_bin(n: int) -> bytes:
+        nonlocal offset
+        ensure(n)
+        out = buf[offset : offset + n]
+        offset += n
+        return out
+
+    def read_array(n: int) -> List[Any]:
+        return [read_next() for _ in range(n)]
+
+    def read_map(n: int) -> Dict[Any, Any]:
+        out: Dict[Any, Any] = {}
+        for _ in range(n):
+            k = read_next()
+            v = read_next()
+            out[k] = v
+        return out
+
+    def read_next() -> Any:
+        nonlocal offset
+        ensure(1)
+        b = buf[offset]
+        offset += 1
+
+        if b <= 0x7F:
+            return b
+        if b >= 0xE0:
+            return b - 256
+        if (b & 0xF0) == 0x80:
+            return read_map(b & 0x0F)
+        if (b & 0xF0) == 0x90:
+            return read_array(b & 0x0F)
+        if (b & 0xE0) == 0xA0:
+            return read_str(b & 0x1F)
+
+        if b == 0xC0:
+            return None
+        if b == 0xC2:
+            return False
+        if b == 0xC3:
+            return True
+        if b == 0xC4:
+            ensure(1)
+            n = buf[offset]
+            offset += 1
+            return read_bin(n)
+        if b == 0xC5:
+            ensure(2)
+            n = struct.unpack_from(">H", buf, offset)[0]
+            offset += 2
+            return read_bin(n)
+        if b == 0xC6:
+            ensure(4)
+            n = struct.unpack_from(">I", buf, offset)[0]
+            offset += 4
+            return read_bin(n)
+        if b == 0xCA:
+            ensure(4)
+            v = struct.unpack_from(">f", buf, offset)[0]
+            offset += 4
+            return v
+        if b == 0xCB:
+            ensure(8)
+            v = struct.unpack_from(">d", buf, offset)[0]
+            offset += 8
+            return v
+        if b == 0xCC:
+            ensure(1)
+            v = buf[offset]
+            offset += 1
+            return v
+        if b == 0xCD:
+            ensure(2)
+            v = struct.unpack_from(">H", buf, offset)[0]
+            offset += 2
+            return v
+        if b == 0xCE:
+            ensure(4)
+            v = struct.unpack_from(">I", buf, offset)[0]
+            offset += 4
+            return v
+        if b == 0xCF:
+            ensure(8)
+            v = struct.unpack_from(">Q", buf, offset)[0]
+            offset += 8
+            return v
+        if b == 0xD0:
+            ensure(1)
+            v = struct.unpack_from(">b", buf, offset)[0]
+            offset += 1
+            return v
+        if b == 0xD1:
+            ensure(2)
+            v = struct.unpack_from(">h", buf, offset)[0]
+            offset += 2
+            return v
+        if b == 0xD2:
+            ensure(4)
+            v = struct.unpack_from(">i", buf, offset)[0]
+            offset += 4
+            return v
+        if b == 0xD3:
+            ensure(8)
+            v = struct.unpack_from(">q", buf, offset)[0]
+            offset += 8
+            return v
+        if b == 0xD9:
+            ensure(1)
+            n = buf[offset]
+            offset += 1
+            return read_str(n)
+        if b == 0xDA:
+            ensure(2)
+            n = struct.unpack_from(">H", buf, offset)[0]
+            offset += 2
+            return read_str(n)
+        if b == 0xDB:
+            ensure(4)
+            n = struct.unpack_from(">I", buf, offset)[0]
+            offset += 4
+            return read_str(n)
+        if b == 0xDC:
+            ensure(2)
+            n = struct.unpack_from(">H", buf, offset)[0]
+            offset += 2
+            return read_array(n)
+        if b == 0xDD:
+            ensure(4)
+            n = struct.unpack_from(">I", buf, offset)[0]
+            offset += 4
+            return read_array(n)
+        if b == 0xDE:
+            ensure(2)
+            n = struct.unpack_from(">H", buf, offset)[0]
+            offset += 2
+            return read_map(n)
+        if b == 0xDF:
+            ensure(4)
+            n = struct.unpack_from(">I", buf, offset)[0]
+            offset += 4
+            return read_map(n)
+
+        raise ValueError(f"Unsupported MessagePack byte: 0x{b:02x}")
+
+    return read_next()
+
+
+# ===================== NATIVE RFC 6455 WEBSOCKET CLIENT =====================
+
+def _build_ws_frame(opcode: int, data: bytes = b"") -> bytes:
+    payload = data if isinstance(data, bytes) else bytes(data)
+    mask_key = os.urandom(4)
+    ln = len(payload)
+
+    header = bytearray()
+    header.append(0x80 | (opcode & 0x0F))
+    if ln < 126:
+        header.append(0x80 | ln)
+    elif ln <= 0xFFFF:
+        header.append(0x80 | 126)
+        header.extend(struct.pack(">H", ln))
+    else:
+        header.append(0x80 | 127)
+        header.extend(struct.pack(">Q", ln))
+
+    header.extend(mask_key)
+    masked = bytearray(ln)
+    for i, b in enumerate(payload):
+        masked[i] = b ^ mask_key[i & 3]
+    return bytes(header) + bytes(masked)
+
+
+class NativeWebSocket:
+    """
+    Pure-Python RFC 6455 WebSocket client with IPv4-first connect, TCP_NODELAY,
+    HTTP upgrade status code reporting (`WebSocketHandshakeError.status_code`),
+    automatic Pong replies, fragmented frames, and single-owner I/O pump safety.
+    """
+
+    def __init__(
+        self,
+        url: str,
+        *,
+        headers: Optional[Dict[str, str]] = None,
+        handshake_timeout_s: float = 20.0,
+        verify_ssl: bool = True,
+    ) -> None:
+        self.url = url
+        self.headers = dict(headers or {})
+        self.handshake_timeout_s = max(1.0, float(handshake_timeout_s))
+        self.verify_ssl = verify_ssl
+        self.sock: Optional[socket.socket] = None
+        self.closed = True
+        self._recv_buf = bytearray()
+        self._fragments: List[bytes] = []
+        self._fragment_opcode = 0
+        self._outbox: "queue.Queue[Optional[Tuple[int, bytes]]]" = queue.Queue()
+        self._close_requested = False
+
+    def connect(self) -> int:
+        """Perform TCP/TLS connect + RFC 6455 HTTP Upgrade. Returns RTT in ms."""
+        t0 = now_ms()
+        parsed = urllib.parse.urlsplit(self.url)
+        if parsed.scheme not in ("ws", "wss"):
+            raise ValueError(f"Unsupported WebSocket scheme: {parsed.scheme}")
+
+        is_tls = parsed.scheme == "wss"
+        host = parsed.hostname or ""
+        port = parsed.port or (443 if is_tls else 80)
+        path_qs = parsed.path or "/"
+        if parsed.query:
+            path_qs += "?" + parsed.query
+
+        ws_key = base64.b64encode(os.urandom(16)).decode("ascii")
+        expected_accept = base64.b64encode(
+            hashlib.sha1((ws_key + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11").encode("ascii")).digest()
+        ).decode("ascii")
+
+        host_header = f"{host}:{parsed.port}" if parsed.port else host
+        reserved = {"host", "upgrade", "connection", "sec-websocket-key", "sec-websocket-version"}
+        lines = [
+            f"GET {path_qs} HTTP/1.1",
+            f"Host: {host_header}",
+            "Upgrade: websocket",
+            "Connection: Upgrade",
+            f"Sec-WebSocket-Key: {ws_key}",
+            "Sec-WebSocket-Version: 13",
+        ]
+        for hk, hv in self.headers.items():
+            if hv is not None and hk.lower() not in reserved:
+                lines.append(f"{hk}: {hv}")
+        req_bytes = ("\r\n".join(lines) + "\r\n\r\n").encode("utf-8")
+
+        sock = connect_ipv4_first(
+            host,
+            port,
+            timeout=self.handshake_timeout_s,
+            use_tls=is_tls,
+            verify_ssl=self.verify_ssl,
+        )
+        self.sock = sock
+        try:
+            sock.sendall(req_bytes)
+
+            buf = bytearray()
+            deadline = time.monotonic() + self.handshake_timeout_s
+            header_end = -1
+            while header_end == -1:
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    raise TimeoutError(f"WebSocket handshake timeout ({int(self.handshake_timeout_s * 1000)}ms)")
+                sock.settimeout(remaining)
+                chunk = sock.recv(4096)
+                if not chunk:
+                    raise ConnectionError("WebSocket server closed connection during handshake")
+                buf.extend(chunk)
+                header_end = buf.find(b"\r\n\r\n")
+                if len(buf) > 16384 and header_end == -1:
+                    raise WebSocketHandshakeError("WebSocket handshake header too large", status_code=0)
+
+            raw_head = buf[:header_end].decode("utf-8", errors="replace")
+            rest = bytes(buf[header_end + 4 :])
+            head_lines = raw_head.split("\r\n")
+            status_line = head_lines[0] if head_lines else ""
+            m = re.match(r"^HTTP/\S+\s+(\d+)", status_line)
+            status_code = int(m.group(1)) if m else 0
+            if status_code != 101:
+                raise WebSocketHandshakeError(
+                    f"Unexpected WebSocket server response: {status_line}",
+                    status_code=status_code,
+                )
+
+            accept_header = ""
+            for line in head_lines[1:]:
+                if ":" in line:
+                    k, v = line.split(":", 1)
+                    if k.strip().lower() == "sec-websocket-accept":
+                        accept_header = v.strip()
+                        break
+            if accept_header != expected_accept:
+                raise WebSocketHandshakeError("Invalid Sec-WebSocket-Accept from server", status_code=status_code)
+
+            self._recv_buf = bytearray(rest)
+            self.closed = False
+            self._close_requested = False
+            sock.settimeout(5.0)
+            return max(0, now_ms() - t0)
+        except Exception:
+            self.force_close()
+            raise
+
+    def enqueue_send(self, payload: Union[str, bytes, bytearray]) -> None:
+        """Thread-safe: queue a text or binary frame to be sent by the I/O loop."""
+        if self.closed:
+            return
+        if isinstance(payload, (bytes, bytearray)):
+            self._outbox.put((0x2, bytes(payload)))
+        else:
+            self._outbox.put((0x1, str(payload).encode("utf-8")))
+
+    def enqueue_ping(self, payload: bytes = b"") -> None:
+        if not self.closed:
+            self._outbox.put((0x9, payload))
+
+    def request_close(self, code: int = 1000, reason: str = "") -> None:
+        """Thread-safe: request graceful close on next I/O tick."""
+        self._close_requested = True
+        body = struct.pack(">H", code) + reason.encode("utf-8")
+        self._outbox.put((0x8, body))
+
+    def send_now(self, payload: Union[str, bytes, bytearray]) -> None:
+        """Send immediately (call ONLY from the socket owner thread)."""
+        if self.closed or self.sock is None:
+            raise ConnectionError("WebSocket is not open")
+        if isinstance(payload, (bytes, bytearray)):
+            frame = _build_ws_frame(0x2, bytes(payload))
+        else:
+            frame = _build_ws_frame(0x1, str(payload).encode("utf-8"))
+        self.sock.sendall(frame)
+
+    def flush_outbox(self) -> bool:
+        """Drain queued outbound frames on the owner thread. Returns False if closed."""
+        if self.closed or self.sock is None:
+            return False
+        while True:
+            try:
+                item = self._outbox.get_nowait()
+            except queue.Empty:
+                break
+            if item is None:
+                continue
+            opcode, data = item
+            try:
+                self.sock.sendall(_build_ws_frame(opcode, data))
+            except OSError:
+                self.force_close()
+                return False
+            if opcode == 0x8:
+                self.force_close()
+                return False
+        return not self.closed
+
+    def poll_messages(self, wait_s: float = 0.05) -> List[Tuple[bytes, bool]]:
+        """
+        Single-thread I/O step: flush outbox, read any available socket bytes,
+        parse complete RFC 6455 frames, and return list of `(payload_bytes, is_binary)`.
+        Raises `ConnectionError` when remote closes or socket fails.
+        """
+        if self.closed or self.sock is None:
+            raise ConnectionError("WebSocket closed")
+
+        if not self.flush_outbox():
+            raise ConnectionError("WebSocket closed")
+
+        # First parse any leftover buffered frames from handshake or prior read
+        messages = self._extract_messages()
+        if messages:
+            return messages
+
+        has_pending_tls = bool(getattr(self.sock, "pending", None) and self.sock.pending() > 0)
+        readable = has_pending_tls
+        if not readable:
+            try:
+                rlist, _, _ = select.select([self.sock], [], [], max(0.005, wait_s))
+                readable = bool(rlist)
+            except (OSError, ValueError) as exc:
+                self.force_close()
+                raise ConnectionError(f"WebSocket select error: {exc}") from exc
+
+        if readable:
+            try:
+                chunk = self.sock.recv(65536)
+            except socket.timeout:
+                chunk = b""
+            except ssl.SSLWantReadError:
+                chunk = b""
+            except OSError as exc:
+                self.force_close()
+                raise ConnectionError(f"WebSocket recv error: {exc}") from exc
+
+            if not chunk and not has_pending_tls:
+                self.force_close()
+                raise ConnectionError("WebSocket closed by remote peer")
+
+            if chunk:
+                self._recv_buf.extend(chunk)
+                messages = self._extract_messages()
+
+        self.flush_outbox()
+        return messages
+
+    def _extract_messages(self) -> List[Tuple[bytes, bool]]:
+        out: List[Tuple[bytes, bool]] = []
+        buf = self._recv_buf
+        while len(buf) >= 2:
+            b0 = buf[0]
+            b1 = buf[1]
+            fin = (b0 & 0x80) != 0
+            opcode = b0 & 0x0F
+            masked = (b1 & 0x80) != 0
+            payload_len = b1 & 0x7F
+            offset = 2
+
+            if payload_len == 126:
+                if len(buf) < 4:
+                    break
+                payload_len = struct.unpack_from(">H", buf, 2)[0]
+                offset = 4
+            elif payload_len == 127:
+                if len(buf) < 10:
+                    break
+                payload_len = struct.unpack_from(">Q", buf, 2)[0]
+                offset = 10
+
+            mask_len = 4 if masked else 0
+            total_len = offset + mask_len + payload_len
+            if len(buf) < total_len:
+                break
+
+            payload = bytearray(buf[offset + mask_len : total_len])
+            if masked:
+                mask_key = buf[offset : offset + 4]
+                for i in range(len(payload)):
+                    payload[i] ^= mask_key[i & 3]
+            del buf[:total_len]
+
+            payload_bytes = bytes(payload)
+            if opcode == 0x8:
+                # Close frame
+                if not self.closed and self.sock is not None:
+                    try:
+                        self.sock.sendall(_build_ws_frame(0x8, payload_bytes[:2]))
+                    except OSError:
+                        pass
+                self.force_close()
+                raise ConnectionError("WebSocket close frame received")
+
+            if opcode == 0x9:
+                # Ping -> respond with Pong
+                if not self.closed and self.sock is not None:
+                    try:
+                        self.sock.sendall(_build_ws_frame(0xA, payload_bytes))
+                    except OSError:
+                        pass
+                continue
+
+            if opcode == 0xA:
+                # Pong frame
+                continue
+
+            if opcode != 0x0:
+                self._fragment_opcode = opcode
+                self._fragments = [payload_bytes]
+            else:
+                self._fragments.append(payload_bytes)
+
+            if fin:
+                full = self._fragments[0] if len(self._fragments) == 1 else b"".join(self._fragments)
+                eff_op = self._fragment_opcode
+                self._fragments = []
+                self._fragment_opcode = 0
+                out.append((full, eff_op == 0x2))
+
+        return out
+
+    def force_close(self) -> None:
+        self.closed = True
+        sock = self.sock
+        self.sock = None
+        if sock is not None:
+            try:
+                sock.close()
+            except OSError:
+                pass
+
+
+# ===================== SUNWIN AUTHENTICATION & COCOS DISCOVERY =====================
+
+_discovery_lock = threading.Lock()
+_cached_discovery: Optional[Dict[str, Any]] = None
+
+
+def is_non_accent(text: str) -> bool:
+    if not text:
+        return True
+    normalized = unicodedata.normalize("NFD", str(text))
+    return NON_ACCENT_DISALLOWED_RE.search(normalized) is None
+
+
+def normalize_username(raw_username: Optional[str]) -> str:
+    return str(raw_username or "").lower()
+
+
+def validate_credentials(raw_username: Optional[str], password: Optional[str]) -> Tuple[bool, str]:
+    if not raw_username or not password:
+        return False, "Vui lòng điền đủ username và password."
+    if " " in raw_username:
+        return False, "Username không được chứa khoảng trắng!"
+    if len(password) < 6 or len(password) > 30:
+        return False, "Mật khẩu phải từ 6 tới 30 ký tự."
+    if not is_non_accent(raw_username) or not is_non_accent(password):
+        return False, "Username và mật khẩu không được nhập có dấu!"
+    return True, ""
+
+
+def decode_hw(hw_base64: Optional[str]) -> str:
+    raw = str(hw_base64 or "").strip()
+    if not raw:
+        return ""
+    if not BASE64_RE.match(raw):
+        raise ValueError("Giá trị hw không phải Base64 hợp lệ.")
+    padded = raw + "=" * ((4 - (len(raw) % 4)) % 4)
+    return base64.b64decode(padded).decode("latin-1")
+
+
+def md5_hex(text: str) -> str:
+    s = str(text or "")
+    has_high = any(ord(ch) > 0xFF for ch in s)
+    raw = s.encode("utf-8" if has_high else "latin-1")
+    return hashlib.md5(raw).hexdigest().lower()
+
+
+def build_signature_input(
+    *,
+    username: str,
+    password: str,
+    platform_id: int = 4,
+    device_id: str = "",
+    timestamp: str = "",
+    hsk: str = "",
+    is_browser: bool = True,
+) -> str:
+    norm_user = normalize_username(username)
+    ts_part = str(timestamp) if is_browser else ""
+    return f"{norm_user}{password}{platform_id}{device_id}{ts_part}{hsk}"
+
+
+def compute_login_hash(
+    *,
+    username: str,
+    password: str,
+    platform_id: int = 4,
+    device_id: str = "",
+    timestamp: str = "",
+    hsk: str = "",
+    is_browser: bool = True,
+) -> str:
+    return md5_hex(
+        build_signature_input(
+            username=username,
+            password=password,
+            platform_id=platform_id,
+            device_id=device_id,
+            timestamp=timestamp,
+            hsk=hsk,
+            is_browser=is_browser,
+        )
+    )
+
+
+def build_login_payload(
+    *,
+    username: str,
+    password: str,
+    hash_val: str,
+    platform_id: int = 4,
+    device_id: str = "",
+    brand: str = "sun.win",
+    adv_id: str = "",
+    session_id: str = "",
+    timestamp: str = "",
+    is_browser: bool = True,
+) -> Dict[str, Any]:
+    payload: Dict[str, Any] = {
+        "command": "loginWebHash" if is_browser else "loginHash",
+        "username": normalize_username(username),
+        "password": password,
+        "platformId": platform_id,
+        "advId": adv_id,
+        "deviceId": device_id,
+        "hash": hash_val,
+        "brand": brand,
+        "sessionId": session_id,
     }
-    hdx = generate_hdx_token()
-    SESSION_STORE[hdx] = {
-        'hdxToken': hdx, 'account': account, 'vip': vip_data,
-        'tokens': {'accessToken': access, 'jwtToken': jwt},
+    if is_browser:
+        payload["timestamp"] = str(timestamp)
+    return payload
+
+
+def decode_jwt_payload(token: Optional[str]) -> Dict[str, Any]:
+    if not isinstance(token, str) or not token:
+        return {}
+    parts = token.split(".")
+    if len(parts) != 3 or not parts[1]:
+        return {}
+    try:
+        b64 = parts[1].replace("-", "+").replace("_", "/")
+        padded = b64 + "=" * ((4 - (len(b64) % 4)) % 4)
+        parsed = json.loads(base64.b64decode(padded).decode("utf-8"))
+        return parsed if isinstance(parsed, dict) else {}
+    except Exception:
+        return {}
+
+
+def resolve_cocos_import_url(bundle_url: str, cfg: Dict[str, Any], target_path: str) -> Optional[str]:
+    if not isinstance(cfg, dict):
+        return None
+    uuids = cfg.get("uuids") if isinstance(cfg.get("uuids"), list) else []
+    paths = cfg.get("paths") if isinstance(cfg.get("paths"), dict) else {}
+    packs = cfg.get("packs") if isinstance(cfg.get("packs"), dict) else {}
+    versions = cfg.get("versions") if isinstance(cfg.get("versions"), dict) else {}
+    versions_imp = versions.get("import") if isinstance(versions.get("import"), list) else []
+    import_base = str(cfg.get("importBase") or "import").strip("/")
+
+    target_idx: Optional[int] = None
+    target_uuid: Optional[str] = None
+    for key, val in paths.items():
+        if isinstance(val, list) and len(val) > 0 and val[0] == target_path:
+            if str(key).isdigit() and int(key) < len(uuids):
+                target_idx = int(key)
+                target_uuid = str(uuids[target_idx])
+            else:
+                target_uuid = str(key)
+                if target_uuid in uuids:
+                    target_idx = uuids.index(target_uuid)
+            break
+
+    if not target_uuid:
+        return None
+
+    ver_map: Dict[str, str] = {}
+    for i in range(0, len(versions_imp) - 1, 2):
+        raw_k = versions_imp[i]
+        raw_v = str(versions_imp[i + 1])
+        ver_map[str(raw_k)] = raw_v
+        if isinstance(raw_k, int) and not isinstance(raw_k, bool) and 0 <= raw_k < len(uuids):
+            ver_map[str(uuids[raw_k])] = raw_v
+
+    for pack_id, items in packs.items():
+        if not isinstance(items, list):
+            continue
+        in_pack = target_uuid in items or (
+            target_idx is not None and (target_idx in items or str(target_idx) in items)
+        )
+        if in_pack:
+            pack_str = str(pack_id)
+            ver_hash = ver_map.get(pack_str, "")
+            suffix = f".{ver_hash}" if ver_hash else ""
+            return f"{bundle_url}/{import_base}/{pack_str[:2]}/{pack_str}{suffix}.json"
+
+    ver_hash = ver_map.get(target_uuid) or (ver_map.get(str(target_idx), "") if target_idx is not None else "")
+    suffix = f".{ver_hash}" if ver_hash else ""
+    return f"{bundle_url}/{import_base}/{target_uuid[:2]}/{target_uuid}{suffix}.json"
+
+
+def _walk_packed_for_hw(node: Any, hw_positions: Dict[int, int]) -> Optional[str]:
+    if not isinstance(node, list):
+        return None
+    if len(node) > 0 and isinstance(node[0], int) and not isinstance(node[0], bool):
+        pos = hw_positions.get(node[0])
+        if pos is not None and pos < len(node) and isinstance(node[pos], str) and node[pos]:
+            return node[pos]
+    for item in node:
+        found = _walk_packed_for_hw(item, hw_positions)
+        if found:
+            return found
+    return None
+
+
+def _walk_dict_for_hw(node: Any) -> Optional[str]:
+    if isinstance(node, list):
+        for item in node:
+            found = _walk_dict_for_hw(item)
+            if found:
+                return found
+        return None
+    if isinstance(node, dict):
+        if node.get("__type__") == PERSISTENT_CLASS_CID and isinstance(node.get("hw"), str) and node.get("hw"):
+            return node["hw"]
+        for val in node.values():
+            found = _walk_dict_for_hw(val)
+            if found:
+                return found
+    return None
+
+
+def extract_hw_from_cocos_asset(asset_data: Any) -> Optional[str]:
+    if isinstance(asset_data, list) and len(asset_data) >= 6:
+        classes = asset_data[3]
+        masks = asset_data[4]
+        instances = asset_data[5]
+        if isinstance(classes, list) and isinstance(masks, list):
+            target_cls_idx: Optional[int] = None
+            hw_prop_idx: Optional[int] = None
+            for cls_idx, cls_entry in enumerate(classes):
+                if (
+                    isinstance(cls_entry, list)
+                    and len(cls_entry) >= 2
+                    and cls_entry[0] == PERSISTENT_CLASS_CID
+                    and isinstance(cls_entry[1], list)
+                ):
+                    if "hw" in cls_entry[1]:
+                        target_cls_idx = cls_idx
+                        hw_prop_idx = cls_entry[1].index("hw")
+                        break
+
+            if target_cls_idx is not None and hw_prop_idx is not None:
+                hw_positions: Dict[int, int] = {}
+                for mask_idx, mask in enumerate(masks):
+                    if isinstance(mask, list) and len(mask) >= 3 and mask[0] == target_cls_idx:
+                        prop_map = mask[1:-1]
+                        if hw_prop_idx in prop_map:
+                            hw_positions[mask_idx] = 1 + prop_map.index(hw_prop_idx)
+                if hw_positions:
+                    found = _walk_packed_for_hw(instances, hw_positions)
+                    if found:
+                        return found
+
+    return _walk_dict_for_hw(asset_data)
+
+
+def fetch_bootstrap_config(
+    *,
+    timeout_ms: int = 10000,
+    verify_ssl: bool = True,
+    get_json: Optional[Callable[..., Any]] = None,
+) -> Dict[str, str]:
+    getter = get_json or (lambda u, **kw: fetch_json(u, timeout_ms=timeout_ms, verify_ssl=verify_ssl))
+    ts_ms = str(now_ms())
+    errors: List[str] = []
+    for base_url in CONFIG_BOOTSTRAP_URLS:
+        try:
+            data = getter(f"{base_url}?_={ts_ms}")
+            if isinstance(data, dict) and isinstance(data.get("rs_domain"), str) and data["rs_domain"]:
+                host_domain = data.get("host_domain")
+                return {
+                    "rs_domain": data["rs_domain"].rstrip("/") + "/",
+                    "host_domain": (
+                        host_domain.rstrip("/") + "/"
+                        if isinstance(host_domain, str) and host_domain
+                        else DEFAULT_HOST_DOMAIN
+                    ),
+                    "app_name": str(data.get("appName") or DEFAULT_APP_NAME),
+                    "brand": str(data.get("brand") or "sun.win"),
+                }
+            errors.append(f"Thiếu rs_domain trong {base_url}")
+        except Exception as exc:
+            errors.append(f"{base_url}: {exc}")
+    raise SunWinError("Không tải được bootstrap config: " + " | ".join(errors))
+
+
+def fetch_hw_from_bundle(
+    *,
+    timeout_ms: int = 10000,
+    verify_ssl: bool = True,
+    get_json: Optional[Callable[..., Any]] = None,
+    bootstrap: Optional[Dict[str, str]] = None,
+) -> Dict[str, Any]:
+    getter = get_json or (lambda u, **kw: fetch_json(u, timeout_ms=timeout_ms, verify_ssl=verify_ssl))
+    bs = bootstrap or fetch_bootstrap_config(timeout_ms=timeout_ms, verify_ssl=verify_ssl, get_json=getter)
+    ts_ms = str(now_ms())
+
+    bundle_cfg = getter(f"{bs['rs_domain']}bundles/bundle_config.json?time={ts_ms}")
+    base_entry = bundle_cfg.get("base") if isinstance(bundle_cfg, dict) else None
+    if not isinstance(base_entry, dict) or not base_entry.get("md5") or not base_entry.get("version"):
+        raise SunWinError("bundle_config.json thiếu thông tin base.")
+
+    bundle_url = f"{bs['rs_domain']}bundles/base-{base_entry['md5']}"
+    base_cfg = getter(f"{bundle_url}/config.{base_entry['version']}.json")
+    import_url = resolve_cocos_import_url(bundle_url, base_cfg, PERSISTENT_PREFAB_PATH)
+    if not import_url:
+        raise SunWinError(f"Không tìm thấy {PERSISTENT_PREFAB_PATH} trong base config.")
+
+    asset_data = getter(import_url)
+    hw_val = extract_hw_from_cocos_asset(asset_data)
+    if not hw_val:
+        raise SunWinError("Không trích xuất được PersistentNodeController.hw.")
+    return {"hw": hw_val, "bootstrap": bs}
+
+
+def fetch_acs_endpoints(
+    *,
+    timeout_ms: int = 10000,
+    verify_ssl: bool = True,
+    platform_id: int = 4,
+    host_domain: str = DEFAULT_HOST_DOMAIN,
+    bundle_id: str = DEFAULT_BUNDLE_ID,
+    app_name: str = DEFAULT_APP_NAME,
+    get_json: Optional[Callable[..., Any]] = None,
+) -> Dict[str, str]:
+    getter = get_json or (lambda u, **kw: fetch_json(u, timeout_ms=timeout_ms, verify_ssl=verify_ssl))
+    host = (host_domain or DEFAULT_HOST_DOMAIN).rstrip("/") + "/"
+
+    dis_url = (
+        f"{host}distributor?command=regdis"
+        f"&bundle={urllib.parse.quote(bundle_id, safe='')}"
+        f"&appName={urllib.parse.quote(app_name, safe='')}"
+    )
+    dis_res = getter(dis_url)
+    dis_data = dis_res.get("data") if isinstance(dis_res, dict) else None
+    dist_id = dis_data.get("distId") if isinstance(dis_data, dict) else None
+    app_id = dis_data.get("applicationId") if isinstance(dis_data, dict) else None
+    if not dist_id or not app_id:
+        raise SunWinError("Distributor thiếu distId/applicationId.")
+
+    acs_url = (
+        f"{host}acs?command=get-bid"
+        f"&distId={urllib.parse.quote(str(dist_id), safe='')}"
+        f"&versionId={DEFAULT_GAME_CONFIG_VERSION_WEB}"
+        f"&platformId={urllib.parse.quote(str(platform_id), safe='')}"
+        f"&appId={urllib.parse.quote(str(app_id), safe='')}"
+    )
+    acs_res = getter(acs_url)
+    acs_data = acs_res.get("data") if isinstance(acs_res, dict) else None
+    cfg = acs_data.get("config") if isinstance(acs_data, dict) and isinstance(acs_data.get("config"), dict) else {}
+    services = cfg.get("services") if isinstance(cfg.get("services"), dict) else {}
+    mini = cfg.get("miniGameServer") if isinstance(cfg.get("miniGameServer"), dict) else {}
+
+    return {
+        "apiUrl": str(services.get("id") or DEFAULT_API_URL),
+        "miniWsJsonUrl": str(mini.get("websocketEndpoint") or DEFAULT_MINI_WS_JSON),
+        "miniWsBinaryUrl": str(mini.get("binaryWebsocketEndpoint") or DEFAULT_MINI_WS_BIN),
     }
-    return jsonify({'success': True, 'api_version': API_VERSION, 'hdxToken': hdx,
-                    'account': account, 'vip': vip_data,
-                    'tokens': {'accessToken': access, 'jwtToken': jwt}})
 
 
-@app.route('/api/huydaixuvn/lc79/me', methods=['GET'])
-def hdx_lc79_me():
-    record, err = get_session_by_token()
-    if err:
-        return err
+def interpret_login_response(
+    http_status: int,
+    raw_text: str,
+    headers: Optional[Dict[str, str]] = None,
+) -> Dict[str, Any]:
+    hdrs = {k.lower(): v for k, v in (headers or {}).items()}
     try:
-        record['vip'] = fetch_vippoint(record['tokens']['accessToken'], record['tokens']['jwtToken'],
-                                       record['vip'].get('level', 1), record['vip'].get('ranks'))
+        parsed = json.loads(raw_text)
     except Exception:
-        pass
-    return jsonify({'success': True, 'api_version': API_VERSION, 'hdxToken': record['hdxToken'],
-                    'account': record['account'], 'vip': record['vip'], 'tokens': record['tokens']})
+        cf_ray = hdrs.get("cf-ray") or hdrs.get("x-upstream-cf-ray")
+        suffix = f" [cf-ray={cf_ray}]" if cf_ray else ""
+        return {
+            "ok": False,
+            "httpStatus": http_status,
+            "appStatus": None,
+            "message": f"Phản hồi không phải JSON hợp lệ (HTTP {http_status}){suffix}.",
+            "otpRequired": False,
+        }
+
+    if not isinstance(parsed, dict):
+        return {
+            "ok": False,
+            "httpStatus": http_status,
+            "appStatus": None,
+            "message": "JSON không hợp lệ.",
+            "otpRequired": False,
+        }
+
+    app_status = parsed.get("status")
+    outer_data = parsed.get("data") if isinstance(parsed.get("data"), dict) else {}
+    data = outer_data.get("data") if isinstance(outer_data.get("data"), dict) else outer_data
+    api_message = str(data.get("message") or outer_data.get("message") or parsed.get("message") or "Không rõ phản hồi")
+
+    if app_status == 0:
+        if not data.get("accessToken") or not data.get("wsToken") or not data.get("signature") or not data.get("info"):
+            return {
+                "ok": False,
+                "httpStatus": http_status,
+                "appStatus": app_status,
+                "message": "Thiếu token/info/signature từ /id.",
+                "otpRequired": False,
+            }
+        raw_info = data["info"]
+        if isinstance(raw_info, str):
+            info_obj = json.loads(raw_info)
+            login_info_str = raw_info
+        else:
+            info_obj = raw_info
+            login_info_str = json.dumps(info_obj, separators=(",", ":"), ensure_ascii=False)
+
+        jwt = decode_jwt_payload(str(data["wsToken"]))
+        expire_raw = data.get("expireIn")
+        expire_in_ms: Optional[int] = None
+        if expire_raw is not None:
+            try:
+                val = int(expire_raw)
+                if val > 0:
+                    expire_in_ms = val
+            except (TypeError, ValueError):
+                pass
+
+        cust_raw = jwt.get("customerId")
+        if cust_raw is None and isinstance(info_obj, dict):
+            cust_raw = info_obj.get("customerId")
+        customer_id: Optional[int] = None
+        if cust_raw is not None:
+            try:
+                customer_id = int(cust_raw)
+            except (TypeError, ValueError):
+                pass
+
+        return {
+            "ok": True,
+            "httpStatus": http_status,
+            "appStatus": app_status,
+            "message": api_message,
+            "otpRequired": False,
+            "wsToken": str(data["wsToken"]),
+            "signature": str(data["signature"]),
+            "loginInfoStr": login_info_str,
+            "info": info_obj,
+            "accessToken": str(data["accessToken"]),
+            "refreshToken": str(data.get("refreshToken") or ""),
+            "expireInMs": expire_in_ms,
+            "username": str((info_obj.get("username") if isinstance(info_obj, dict) else "") or jwt.get("username") or ""),
+            "displayName": str(jwt.get("displayName") or (info_obj.get("displayName") if isinstance(info_obj, dict) else "") or ""),
+            "customerId": customer_id,
+        }
+
+    return {
+        "ok": False,
+        "httpStatus": http_status,
+        "appStatus": app_status,
+        "message": api_message,
+        "otpRequired": app_status == 110,
+    }
 
 
-@app.route('/api/huydaixuvn/lc79/login', methods=['GET'])
-def hdx_lc79_login():
-    record, err = get_session_by_token()
-    if err:
-        return err
-    try:
-        record['vip'] = fetch_vippoint(record['tokens']['accessToken'], record['tokens']['jwtToken'],
-                                       record['vip'].get('level', 1), record['vip'].get('ranks'))
-    except Exception:
-        pass
-    compact = build_compact_vip_payload(record)
-    return app.response_class(response=json.dumps(compact, ensure_ascii=False, separators=(',', ':')),
-                              status=200, mimetype='application/json; charset=utf-8')
+def clear_discovery_cache() -> None:
+    global _cached_discovery
+    with _discovery_lock:
+        _cached_discovery = None
 
 
-@app.route('/api/huydaixuvn/lc79/jwt', methods=['GET'])
-def hdx_lc79_jwt():
-    record, err = get_session_by_token()
-    if err:
-        return err
-    payload = {'trang_thai': True, 'api_version': API_VERSION,
-               'tai_khoan': record['account'].get('nickname', ''),
-               'access_token': record['tokens'].get('accessToken', ''),
-               'jwt_token': record['tokens'].get('jwtToken', '')}
-    return app.response_class(response=json.dumps(payload, ensure_ascii=False, separators=(',', ':')),
-                              status=200, mimetype='application/json; charset=utf-8')
+def resolve_discovery(
+    config: SunWinConfig,
+    *,
+    http_request_fn: Callable[..., Dict[str, Any]] = http_request,
+    get_json_fn: Optional[Callable[..., Any]] = None,
+    force_refresh: bool = False,
+) -> Dict[str, Any]:
+    """Resolve cached or fresh HSK + ACS endpoints cleanly."""
+    global _cached_discovery
 
-
-@app.route('/api/huydaixuvn/lc79/vippoint', methods=['GET'])
-def hdx_lc79_vippoint():
-    record, err = get_session_by_token()
-    if err:
-        return err
-    try:
-        record['vip'] = fetch_vippoint(record['tokens']['accessToken'], record['tokens']['jwtToken'],
-                                       record['vip'].get('level', 1), record['vip'].get('ranks'))
-    except Exception:
-        pass
-    compact = build_compact_vip_payload(record)
-    return app.response_class(response=json.dumps(compact, ensure_ascii=False, separators=(',', ':')),
-                              status=200, mimetype='application/json; charset=utf-8')
-
-
-@app.route('/api/huydaixuvn/lc79/giftcode', methods=['GET', 'POST'])
-def hdx_lc79_giftcode():
-    record, err = get_session_by_token()
-    if err:
-        return err
-    if request.method == 'GET':
-        code = (request.args.get('code') or '').strip()
+    if get_json_fn is not None:
+        getter = get_json_fn
     else:
-        body = request.get_json(silent=True) or {}
-        code = (body.get('code') or request.args.get('code') or '').strip()
-    if not code:
-        return jsonify({'trang_thai': False, 'loi': 'Thieu tham so code'}), 400
-    try:
-        res = redeem_giftcode(record['tokens']['accessToken'], record['tokens']['jwtToken'], code)
-        payload = {'trang_thai': bool(res.get('success')), 'api_version': API_VERSION,
-                   'ma_code': code.upper(), 'status_code': res.get('statusCode'),
-                   'thong_bao': res.get('message', ''),
-                   'loi': res.get('error', '') or ('' if res.get('success') else res.get('message', ''))}
-        return app.response_class(response=json.dumps(payload, ensure_ascii=False, separators=(',', ':')),
-                                  status=200, mimetype='application/json; charset=utf-8')
-    except requests.RequestException as exc:
-        return jsonify({'trang_thai': False, 'loi': f'Lỗi kết nối: {exc}'}), 502
-    except Exception as exc:
-        return jsonify({'trang_thai': False, 'loi': f'Lỗi xử lý: {exc}'}), 500
+        def getter(u: str) -> Any:
+            return fetch_json(
+                u,
+                timeout_ms=config.http_timeout_ms,
+                verify_ssl=config.verify_ssl,
+                http_request_fn=http_request_fn,
+            )
 
+    platform_id = int(config.platform_id)
+    if config.hsk:
+        return {
+            "hsk": config.hsk,
+            "platformId": platform_id,
+            "apiUrl": config.api_url or DEFAULT_API_URL,
+            "miniWsJsonUrl": config.mini_ws_json_url or DEFAULT_MINI_WS_JSON,
+            "miniWsBinaryUrl": config.mini_ws_binary_url or DEFAULT_MINI_WS_BIN,
+        }
 
-@app.route('/api/huydaixuvn/lc79/banks', methods=['GET'])
-def hdx_lc79_banks():
-    record, err = get_session_by_token()
-    if err:
-        return err
-    res = fetch_list_banks(record['tokens']['accessToken'], record['tokens']['jwtToken'])
-    if not res.get('success'):
-        return jsonify({'trang_thai': False, 'loi': res.get('error', 'Lỗi tải list bank'), 'ngan_hang': []}), 502
-    banks = res.get('data', [])
-    payload = {'trang_thai': True, 'api_version': API_VERSION, 'so_luong': len(banks), 'ngan_hang': banks}
-    return app.response_class(response=json.dumps(payload, ensure_ascii=False, separators=(',', ':')),
-                              status=200, mimetype='application/json; charset=utf-8')
+    current_ms = now_ms()
+    with _discovery_lock:
+        if (
+            not force_refresh
+            and not config.hw
+            and _cached_discovery is not None
+            and _cached_discovery.get("platformId") == platform_id
+            and current_ms < int(_cached_discovery.get("expiresAt", 0))
+        ):
+            cached = dict(_cached_discovery)
+            cached["apiUrl"] = config.api_url or cached["apiUrl"]
+            cached["miniWsJsonUrl"] = config.mini_ws_json_url or cached["miniWsJsonUrl"]
+            cached["miniWsBinaryUrl"] = config.mini_ws_binary_url or cached["miniWsBinaryUrl"]
+            return cached
 
-
-@app.route('/api/huydaixuvn/lc79/wallets', methods=['GET'])
-def hdx_lc79_wallets():
-    record, err = get_session_by_token()
-    if err:
-        return err
-    res = fetch_linked_wallets(record['tokens']['accessToken'], record['tokens']['jwtToken'])
-    if not res.get('success'):
-        return jsonify({'trang_thai': False, 'loi': res.get('error', 'Lỗi tải ví'), 'vi_da_lien_ket': []}), 502
-    wallets = res.get('data', [])
-    payload = {'trang_thai': True, 'api_version': API_VERSION, 'so_luong': len(wallets), 'vi_da_lien_ket': wallets}
-    return app.response_class(response=json.dumps(payload, ensure_ascii=False, separators=(',', ':')),
-                              status=200, mimetype='application/json; charset=utf-8')
-
-
-@app.route('/api/huydaixuvn/lc79/withdraw', methods=['GET', 'POST'])
-def hdx_lc79_withdraw():
-    record, err = get_session_by_token()
-    if err:
-        return err
-    if request.method == 'GET':
-        bank_type = (request.args.get('type') or request.args.get('bank') or '').strip()
-        number = (request.args.get('number') or '').strip()
-        name = (request.args.get('name') or '').strip()
-        amount_raw = request.args.get('amount') or '0'
-        otp = (request.args.get('otp') or '').strip()
+    bootstrap: Optional[Dict[str, str]] = None
+    if config.hw:
+        hsk = decode_hw(config.hw)
     else:
-        body = request.get_json(silent=True) or {}
-        bank_type = (body.get('type') or body.get('bank') or request.args.get('type') or '').strip()
-        number = (body.get('number') or request.args.get('number') or '').strip()
-        name = (body.get('name') or request.args.get('name') or '').strip()
-        amount_raw = body.get('amount') or request.args.get('amount') or '0'
-        otp = (body.get('otp') or request.args.get('otp') or '').strip()
-    try:
-        amount = int(float(str(amount_raw).replace(',', '').replace('.', '') or 0))
-    except (TypeError, ValueError):
-        amount = 0
-    if not bank_type or not number or not name or amount <= 0:
-        return jsonify({'trang_thai': False, 'loi': 'Thieu thong tin rut tien'}), 400
-    try:
-        res = perform_withdraw(record['tokens']['accessToken'], record['tokens']['jwtToken'],
-                               bank_type, number, name, amount, otp)
-        payload = {'trang_thai': bool(res.get('success')), 'api_version': API_VERSION,
-                   'code': res.get('code'), 'thong_bao': res.get('message', ''),
-                   'current_money': res.get('current_money'),
-                   'loi': '' if res.get('success') else res.get('message', ''),
-                   'chi_tiet': res.get('raw', {})}
-        return app.response_class(response=json.dumps(payload, ensure_ascii=False, separators=(',', ':')),
-                                  status=200, mimetype='application/json; charset=utf-8')
-    except requests.RequestException as exc:
-        return jsonify({'trang_thai': False, 'loi': f'Lỗi kết nối: {exc}'}), 502
-    except Exception as exc:
-        return jsonify({'trang_thai': False, 'loi': f'Lỗi xử lý: {exc}'}), 500
+        fetched = fetch_hw_from_bundle(
+            timeout_ms=config.http_timeout_ms,
+            verify_ssl=config.verify_ssl,
+            get_json=getter,
+        )
+        hsk = decode_hw(fetched["hw"])
+        bootstrap = fetched["bootstrap"]
+
+    endpoints = {
+        "apiUrl": config.api_url or DEFAULT_API_URL,
+        "miniWsJsonUrl": config.mini_ws_json_url or DEFAULT_MINI_WS_JSON,
+        "miniWsBinaryUrl": config.mini_ws_binary_url or DEFAULT_MINI_WS_BIN,
+    }
+
+    need_ws_url = not (config.mini_ws_binary_url if config.binary else config.mini_ws_json_url)
+    need_acs = (not config.api_url) or need_ws_url
+
+    if not config.skip_acs and need_acs:
+        try:
+            acs = fetch_acs_endpoints(
+                timeout_ms=config.http_timeout_ms,
+                verify_ssl=config.verify_ssl,
+                platform_id=platform_id,
+                host_domain=(bootstrap or {}).get("host_domain", DEFAULT_HOST_DOMAIN),
+                app_name=(bootstrap or {}).get("app_name", DEFAULT_APP_NAME),
+                get_json=getter,
+            )
+            endpoints = {
+                "apiUrl": config.api_url or acs["apiUrl"],
+                "miniWsJsonUrl": config.mini_ws_json_url or acs["miniWsJsonUrl"],
+                "miniWsBinaryUrl": config.mini_ws_binary_url or acs["miniWsBinaryUrl"],
+            }
+        except Exception:
+            # Fallback to default SunWin endpoints when ACS transiently fails
+            pass
+
+    discovery = {
+        "hsk": hsk,
+        "platformId": platform_id,
+        **endpoints,
+        "expiresAt": now_ms() + DISCOVERY_CACHE_TTL_MS,
+    }
+    if not config.hw and not config.skip_discovery_cache:
+        with _discovery_lock:
+            _cached_discovery = dict(discovery)
+    return discovery
 
 
-@app.route('/api/huydaixuvn/lc79/cashin', methods=['GET', 'POST'])
-def hdx_lc79_cashin():
-    record, err = get_session_by_token()
-    if err:
-        return err
-    if request.method == 'GET':
-        amount_raw = request.args.get('amount') or '0'
+def perform_http_login(
+    config: SunWinConfig,
+    *,
+    http_request_fn: Callable[..., Dict[str, Any]] = http_request,
+    get_json_fn: Optional[Callable[..., Any]] = None,
+    attempt: int = 0,
+) -> Dict[str, Any]:
+    """
+    Execute SunWin `/id` login using dynamic Cocos HSK discovery, with automatic
+    402 HSK self-healing retry if the remote key rotated.
+    """
+    ok, err_msg = validate_credentials(config.username, config.password)
+    if not ok:
+        raise SunWinAuthError(err_msg)
+
+    force_refresh = attempt > 0
+    disc = resolve_discovery(
+        config,
+        http_request_fn=http_request_fn,
+        get_json_fn=get_json_fn,
+        force_refresh=force_refresh,
+    )
+
+    platform_id = int(config.platform_id)
+    device_id = str(config.device_id or "")
+    brand = str(config.brand or "sun.win")
+    timestamp = str(now_ms())
+    norm_user = normalize_username(config.username)
+
+    login_hash = compute_login_hash(
+        username=norm_user,
+        password=config.password,
+        platform_id=platform_id,
+        device_id=device_id,
+        timestamp=timestamp,
+        hsk=disc["hsk"],
+        is_browser=True,
+    )
+
+    payload = build_login_payload(
+        username=norm_user,
+        password=config.password,
+        platform_id=platform_id,
+        device_id=device_id,
+        brand=brand,
+        timestamp=timestamp,
+        hash_val=login_hash,
+        is_browser=True,
+    )
+
+    login_headers: Dict[str, str] = {
+        "Accept": "*/*",
+        "Accept-Language": "en-US,en;q=0.5",
+        "Content-Type": "application/json; charset=UTF-8",
+        "Origin": DEFAULT_ORIGIN,
+        "Referer": DEFAULT_REFERER,
+        "User-Agent": DEFAULT_USER_AGENT,
+    }
+    if config.proxy_key:
+        login_headers["x-proxy-key"] = str(config.proxy_key)
+
+    res = http_request_fn(
+        disc["apiUrl"],
+        method="POST",
+        headers=login_headers,
+        body=json.dumps(payload, separators=(",", ":")),
+        timeout_ms=config.http_timeout_ms,
+        verify_ssl=config.verify_ssl,
+    )
+
+    result = interpret_login_response(int(res.get("status_code", 0)), str(res.get("body", "")), res.get("headers"))
+    if not result.get("ok"):
+        # Auto-heal rotated HSK (`status === 402`) once
+        if result.get("appStatus") == 402 and attempt == 0 and not config.hsk and not config.hw:
+            clear_discovery_cache()
+            return perform_http_login(
+                config,
+                http_request_fn=http_request_fn,
+                get_json_fn=get_json_fn,
+                attempt=1,
+            )
+
+        app_status = result.get("appStatus")
+        http_status = result.get("httpStatus")
+        label = f"status={app_status}" if app_status is not None else f"HTTP {http_status}"
+        raise SunWinAuthError(
+            f"Đăng nhập Sunwin thất bại ({label}): {result.get('message', '')}",
+            http_status=http_status,
+            app_status=app_status,
+            otp_required=bool(result.get("otpRequired")),
+        )
+
+    result["apiUrl"] = disc["apiUrl"]
+    result["miniWsJsonUrl"] = disc["miniWsJsonUrl"]
+    result["miniWsBinaryUrl"] = disc["miniWsBinaryUrl"]
+    return result
+
+
+# ===================== HISTORY STORE (NO PREDICTION) =====================
+
+class HistoryStore:
+    """Thread-safe RAM-first session history store with atomic JSON persistence."""
+
+    def __init__(
+        self,
+        *,
+        history_file: Optional[str] = None,
+        max_history: int = 100,
+        author_id: str = DEFAULT_ENTRY_AUTHOR_ID,
+    ) -> None:
+        self.history_file = history_file
+        self.max_history = max(1, int(max_history))
+        self.author_id = author_id
+        self._lock = threading.RLock()
+        self._history: List[Dict[str, Any]] = []
+        self._latest: Dict[str, Any] = self.make_empty_latest()
+        self.load_from_disk()
+
+    def make_empty_latest(self) -> Dict[str, Any]:
+        return {
+            "ket_qua": "Chưa có",
+            "phien": 0,
+            "thoi_gian": "",
+            "tong": 0,
+            "xuc_xac_1": 0,
+            "xuc_xac_2": 0,
+            "xuc_xac_3": 0,
+            "id": self.author_id,
+        }
+
+    def load_from_disk(self) -> int:
+        if not self.history_file or not os.path.exists(self.history_file):
+            return 0
+        try:
+            with open(self.history_file, "r", encoding="utf-8") as fh:
+                parsed = json.load(fh)
+            if isinstance(parsed, list):
+                with self._lock:
+                    self._history = [item for item in parsed if isinstance(item, dict)][: self.max_history]
+                    if self._history:
+                        self._latest = dict(self._history[0])
+                    return len(self._history)
+        except Exception:
+            pass
+        return 0
+
+    def save_to_disk(self) -> None:
+        if not self.history_file:
+            return
+        with self._lock:
+            snapshot = list(self._history[: self.max_history])
+        try:
+            parent = os.path.dirname(os.path.abspath(self.history_file))
+            if parent:
+                os.makedirs(parent, exist_ok=True)
+            tmp_path = f"{self.history_file}.tmp"
+            with open(tmp_path, "w", encoding="utf-8") as fh:
+                json.dump(snapshot, fh, ensure_ascii=False, indent=2)
+            os.replace(tmp_path, self.history_file)
+        except Exception:
+            pass
+
+    def process_result(
+        self,
+        phien: Any,
+        d1: Any,
+        d2: Any,
+        d3: Any,
+        *,
+        custom_tong: Optional[int] = None,
+        custom_kq: Optional[str] = None,
+        thoi_gian: Optional[str] = None,
+        force: bool = False,
+        defer_persist: bool = False,
+    ) -> Optional[Dict[str, Any]]:
+        if phien is None or phien == "":
+            return None
+        n1 = to_finite_dice(d1)
+        n2 = to_finite_dice(d2)
+        n3 = to_finite_dice(d3)
+        if n1 is None or n2 is None or n3 is None:
+            return None
+
+        phien_str = str(phien)
+        with self._lock:
+            if not force and str(self._latest.get("phien", "")) == phien_str:
+                return None
+
+            tong = int(custom_tong) if (custom_tong is not None and int(custom_tong) > 0) else (n1 + n2 + n3)
+            ket_qua = custom_kq or get_tai_xiu(n1, n2, n3)
+            entry = {
+                "phien": phien_str,
+                "thoi_gian": thoi_gian or iso_now_utc(),
+                "tong": tong,
+                "xuc_xac_1": n1,
+                "xuc_xac_2": n2,
+                "xuc_xac_3": n3,
+                "ket_qua": ket_qua,
+                "id": self.author_id,
+            }
+
+            self._history = [h for h in self._history if str(h.get("phien", "")) != phien_str]
+            self._history.insert(0, entry)
+            if len(self._history) > self.max_history:
+                del self._history[self.max_history :]
+            self._latest = dict(entry)
+
+        if not defer_persist:
+            self.save_to_disk()
+        return entry
+
+    def ingest_snapshot_newest_first(self, items: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+        """
+        Ingest a snapshot ordered newest -> oldest without overwriting newer cached entries.
+        Returns newly added entries ordered oldest -> newest.
+        """
+        if not items:
+            return []
+
+        added: List[Dict[str, Any]] = []
+        with self._lock:
+            current_latest = str(self._latest.get("phien", "") or "")
+            has_existing = current_latest != "" and current_latest != "0"
+            current_num = int(current_latest) if re.fullmatch(r"\d{1,15}", current_latest) else None
+
+            seen = set()
+            pending: List[Dict[str, Any]] = []
+
+            for item in items:
+                if not isinstance(item, dict):
+                    continue
+                raw_phien = item.get("phien")
+                if raw_phien is None or raw_phien == "":
+                    continue
+                phien_str = str(raw_phien)
+                if has_existing:
+                    if phien_str == current_latest:
+                        break
+                    if current_num is not None and re.fullmatch(r"\d{1,15}", phien_str):
+                        if int(phien_str) <= current_num:
+                            break
+                if phien_str in seen:
+                    continue
+
+                n1 = to_finite_dice(item.get("d1"))
+                n2 = to_finite_dice(item.get("d2"))
+                n3 = to_finite_dice(item.get("d3"))
+                if n1 is None or n2 is None or n3 is None:
+                    continue
+
+                seen.add(phien_str)
+                pending.append(
+                    {
+                        "phien": phien_str,
+                        "d1": n1,
+                        "d2": n2,
+                        "d3": n3,
+                        "tong": item.get("tong"),
+                        "ket_qua": item.get("ket_qua"),
+                        "thoi_gian": item.get("thoi_gian"),
+                    }
+                )
+
+            if not pending:
+                return []
+
+            for entry in reversed(pending):
+                created = self.process_result(
+                    entry["phien"],
+                    entry["d1"],
+                    entry["d2"],
+                    entry["d3"],
+                    custom_tong=entry.get("tong"),
+                    custom_kq=entry.get("ket_qua"),
+                    thoi_gian=entry.get("thoi_gian"),
+                    defer_persist=True,
+                )
+                if created is not None:
+                    added.append(created)
+
+        if added:
+            self.save_to_disk()
+        return added
+
+    def get_latest(self) -> Dict[str, Any]:
+        with self._lock:
+            return dict(self._latest)
+
+    def get_history(self, limit: Optional[int] = None) -> List[Dict[str, Any]]:
+        with self._lock:
+            if limit is not None and limit > 0:
+                return [dict(x) for x in self._history[:limit]]
+            return [dict(x) for x in self._history]
+
+    def get_stats(self, cau_len: int = 20) -> Dict[str, Any]:
+        with self._lock:
+            total = len(self._history)
+            tai = sum(1 for item in self._history if item.get("ket_qua") == "Tài")
+            xiu = total - tai
+            recent = self._history[: max(1, cau_len)]
+            cau_str = "".join("T" if item.get("ket_qua") == "Tài" else "X" for item in reversed(recent))
+        return {
+            "game": "SunWin_TX",
+            "total": total,
+            "tai": tai,
+            "xiu": xiu,
+            "taiRatio": round((tai / total) * 100.0, 2) if total else 0.0,
+            "xiuRatio": round((xiu / total) * 100.0, 2) if total else 0.0,
+            "cau_gan_nhat": cau_str,
+        }
+
+    def clear(self) -> None:
+        with self._lock:
+            self._history = []
+            self._latest = self.make_empty_latest()
+        self.save_to_disk()
+
+
+# ===================== SUNWIN CLIENT (LOGIN + WEBSOCKET + HISTORY) =====================
+
+def _extract_telemetry(msg: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+    if not isinstance(msg, dict):
+        return None
+    def _num(*keys: str) -> int:
+        for k in keys:
+            v = msg.get(k)
+            if v is not None:
+                try:
+                    return int(float(v))
+                except (TypeError, ValueError):
+                    pass
+        return 0
+
+    bet_tai = _num("bT", "tB", "betTai", "tai")
+    bet_xiu = _num("bX", "tS", "betXiu", "xiu")
+    users_tai = _num("uT", "tUB", "usersTai")
+    users_xiu = _num("uX", "tUS", "usersXiu")
+    md5 = msg.get("md5") if isinstance(msg.get("md5"), str) and msg.get("md5") else None
+    if bet_tai > 0 or bet_xiu > 0 or users_tai > 0 or users_xiu > 0 or md5:
+        return {
+            "betTai": bet_tai,
+            "betXiu": bet_xiu,
+            "usersTai": users_tai,
+            "usersXiu": users_xiu,
+            "md5": md5,
+        }
+    return None
+
+
+class SunWinClient:
+    """
+    Full-featured SunWin Tài Xỉu login & session history collector:
+      - Dynamic Cocos HSK discovery + `/id` login + 402 auto-healing
+      - Session persistence across restarts (`sunwin_session.json`)
+      - Proactive token refresh before expiry & anti-spam WAF cooldowns
+      - MiniGame WebSocket (JSON or MessagePack) + `taixiuPlugin` `cmd 1005` history
+      - Realtime session result capture (`cmd 1003` / `1005` / `1007` / `1956`)
+      - Heartbeat ping/pong and automatic reconnect/relogin
+    """
+
+    def __init__(
+        self,
+        config: Optional[SunWinConfig] = None,
+        *,
+        http_request_fn: Callable[..., Dict[str, Any]] = http_request,
+        login_fn: Optional[Callable[..., Dict[str, Any]]] = None,
+        logger: Optional[Callable[[str], None]] = None,
+        on_result: Optional[Callable[[Dict[str, Any]], None]] = None,
+        on_history: Optional[Callable[[List[Dict[str, Any]]], None]] = None,
+        on_telemetry: Optional[Callable[[Dict[str, Any]], None]] = None,
+        on_login: Optional[Callable[[Dict[str, Any]], None]] = None,
+        on_error: Optional[Callable[[str], None]] = None,
+    ) -> None:
+        self.config = config or SunWinConfig()
+        self._http_request = http_request_fn
+        self._login_fn = login_fn
+        self._log = logger if logger is not None else print
+        self.on_result = on_result
+        self.on_history = on_history
+        self.on_telemetry = on_telemetry
+        self.on_login = on_login
+        self.on_error = on_error
+
+        self.store = HistoryStore(
+            history_file=self.config.history_file if self.config.persist_history else None,
+            max_history=self.config.max_history,
+            author_id=self.config.author_id,
+        )
+
+        self._state_lock = threading.RLock()
+        self._login_lock = threading.Lock()
+        self._stop_event = threading.Event()
+        self._wake_event = threading.Event()
+        self._thread: Optional[threading.Thread] = None
+
+        self._ws: Optional[NativeWebSocket] = None
+        self._session: Optional[Dict[str, Any]] = None
+        self._auth_rejected = False
+        self._had_successful_session = False
+        self._login_failures = 0
+        self._consecutive_pre_login_closes = 0
+        self._last_login_success_at = 0
+        self._next_login_allowed_at = 0
+        self._reconnect_attempts = 0
+        self._proactive_refresh_at = 0
+
+        self._logged_in = False
+        self._opened = False
+        self._active_sid: Optional[str] = None
+        self._telemetry: Optional[Dict[str, Any]] = None
+        self._ping_id = 1
+        self._last_ping_sent_at = 0
+        self._last_pong_at = 0
+        self._waiting_pong = False
+        self._started_at = now_ms()
+
+        self.metrics: Dict[str, Any] = {
+            "status": "cached" if self.store.get_history() else "idle",
+            "lastUpdateAt": self.store.get_latest().get("thoi_gian") or None,
+            "lastRttMs": None,
+            "errorCount": 0,
+            "lastError": None,
+            "reconnects": 0,
+            "relogins": 0,
+        }
+
+    # ---- Session persistence & lifecycle ----
+
+    def _refresh_margin_ms(self) -> int:
+        return max(1000, int(self.config.proactive_refresh_margin_ms))
+
+    def _schedule_proactive_refresh(self, sess: Optional[Dict[str, Any]]) -> None:
+        if not sess:
+            self._proactive_refresh_at = 0
+            return
+        exp = sess.get("expireInMs")
+        if isinstance(exp, (int, float)) and exp > 0:
+            trigger_at = int(exp) - self._refresh_margin_ms()
+            self._proactive_refresh_at = max(now_ms() + 500, trigger_at)
+        else:
+            self._proactive_refresh_at = 0
+
+    def is_session_near_expiry(self, sess: Optional[Dict[str, Any]]) -> bool:
+        if not sess or not sess.get("wsToken"):
+            return True
+        exp = sess.get("expireInMs")
+        return isinstance(exp, (int, float)) and exp > 0 and now_ms() >= int(exp) - self._refresh_margin_ms()
+
+    def _session_file_path(self) -> Optional[str]:
+        if not self.config.persist_session:
+            return None
+        return self.config.session_file
+
+    def load_persisted_session(self) -> Optional[Dict[str, Any]]:
+        path = self._session_file_path()
+        if not path or not os.path.exists(path):
+            return None
+        try:
+            with open(path, "r", encoding="utf-8") as fh:
+                saved = json.load(fh)
+            norm_user = normalize_username(self.config.username)
+            sess = saved.get("session") if isinstance(saved, dict) else None
+            if (
+                not isinstance(saved, dict)
+                or saved.get("username") != norm_user
+                or saved.get("apiUrl") != str(self.config.api_url or "")
+                or saved.get("miniWsJsonUrl") != str(self.config.mini_ws_json_url or "")
+                or not isinstance(sess, dict)
+                or not sess.get("wsToken")
+                or not isinstance(sess.get("expireInMs"), (int, float))
+                or self.is_session_near_expiry(sess)
+            ):
+                return None
+            return sess
+        except Exception:
+            return None
+
+    def save_persisted_session(self, sess: Dict[str, Any]) -> None:
+        path = self._session_file_path()
+        if not path or not sess or not sess.get("wsToken"):
+            return
+        try:
+            parent = os.path.dirname(os.path.abspath(path))
+            if parent:
+                os.makedirs(parent, exist_ok=True)
+            tmp_path = f"{path}.tmp"
+            payload = {
+                "username": normalize_username(self.config.username),
+                "apiUrl": str(self.config.api_url or ""),
+                "miniWsJsonUrl": str(self.config.mini_ws_json_url or ""),
+                "savedAt": now_ms(),
+                "session": sess,
+            }
+            with open(tmp_path, "w", encoding="utf-8") as fh:
+                json.dump(payload, fh, ensure_ascii=False)
+            os.replace(tmp_path, path)
+        except Exception:
+            pass
+
+    def clear_persisted_session(self) -> None:
+        path = self._session_file_path()
+        if not path:
+            return
+        try:
+            if os.path.exists(path):
+                os.unlink(path)
+        except OSError:
+            pass
+
+    def invalidate_session(self) -> None:
+        with self._state_lock:
+            self._auth_rejected = True
+            self._session = None
+            self._proactive_refresh_at = 0
+        self.clear_persisted_session()
+
+    def ensure_session(self, force_fresh: bool = False) -> Dict[str, Any]:
+        """Return an active session from memory, persisted file, or fresh `/id` login."""
+        with self._state_lock:
+            if (
+                not force_fresh
+                and self._session is not None
+                and not self._auth_rejected
+                and not self.is_session_near_expiry(self._session)
+            ):
+                return dict(self._session)
+
+            if not force_fresh and self._session is None and not self._auth_rejected:
+                restored = self.load_persisted_session()
+                if restored is not None:
+                    self._session = restored
+                    self._had_successful_session = True
+                    self._schedule_proactive_refresh(restored)
+                    self._log(
+                        f"[SunWin] Dùng lại phiên đăng nhập đã lưu "
+                        f"(hết hạn: {format_epoch_ms(restored.get('expireInMs'))}) -> không cần gọi lại /id."
+                    )
+                    return dict(restored)
+
+        with self._login_lock:
+            # Double-check after acquiring lock
+            with self._state_lock:
+                if (
+                    not force_fresh
+                    and self._session is not None
+                    and not self._auth_rejected
+                    and not self.is_session_near_expiry(self._session)
+                ):
+                    return dict(self._session)
+
+                current_ms = now_ms()
+                if not force_fresh and current_ms < self._next_login_allowed_at:
+                    wait_ms = self._next_login_allowed_at - current_ms
+                    raise SunWinAuthError(
+                        f"Đang trong thời gian chờ chống chặn /id (còn {(wait_ms + 999) // 1000}s).",
+                        cooldown_ms=wait_ms,
+                        is_cooldown=True,
+                    )
+
+                if (
+                    not force_fresh
+                    and self._last_login_success_at > 0
+                    and self.config.min_relogin_interval_ms > 0
+                    and (current_ms - self._last_login_success_at) < self.config.min_relogin_interval_ms
+                ):
+                    wait_ms = self.config.min_relogin_interval_ms - (current_ms - self._last_login_success_at)
+                    self._next_login_allowed_at = current_ms + wait_ms
+                    raise SunWinAuthError(
+                        f"Vừa đăng nhập /id cách đây chưa lâu -> chờ {(wait_ms + 999) // 1000}s trước khi login lại.",
+                        cooldown_ms=wait_ms,
+                        is_cooldown=True,
+                    )
+
+                is_relogin = self._had_successful_session and (self._auth_rejected or self._session is not None)
+                if is_relogin:
+                    self.metrics["relogins"] += 1
+                    self._log("[SunWin] Token hết hạn/bị từ chối -> đang tự đăng nhập lại...")
+                elif self._login_failures > 0:
+                    self._log(f"[SunWin] Đang thử đăng nhập /id lại (lần {self._login_failures + 1})...")
+                else:
+                    self._log("[SunWin] Đang đăng nhập /id lấy wsToken & signature...")
+
+            try:
+                if self._login_fn is not None:
+                    session = self._login_fn(self.config)
+                else:
+                    session = perform_http_login(self.config, http_request_fn=self._http_request)
+            except SunWinAuthError as exc:
+                with self._state_lock:
+                    self._login_failures += 1
+                    is_waf = exc.http_status in (403, 429)
+                    base = self.config.waf_cooldown_base_ms if is_waf else self.config.login_backoff_base_ms
+                    cooldown = min(
+                        int(base * (2 ** (self._login_failures - 1))),
+                        self.config.login_backoff_max_ms,
+                    )
+                    self._next_login_allowed_at = now_ms() + cooldown
+                    exc.cooldown_ms = cooldown
+                raise
+            except Exception as exc:
+                with self._state_lock:
+                    self._login_failures += 1
+                    cooldown = min(
+                        int(self.config.login_backoff_base_ms * (2 ** (self._login_failures - 1))),
+                        self.config.login_backoff_max_ms,
+                    )
+                    self._next_login_allowed_at = now_ms() + cooldown
+                raise SunWinAuthError(str(exc), cooldown_ms=cooldown) from exc
+
+            with self._state_lock:
+                self._session = session
+                self._auth_rejected = False
+                self._had_successful_session = True
+                self._login_failures = 0
+                self._consecutive_pre_login_closes = 0
+                self._last_login_success_at = now_ms()
+                self._next_login_allowed_at = 0
+                self._schedule_proactive_refresh(session)
+
+            self.save_persisted_session(session)
+            uname = session.get("username") or normalize_username(self.config.username)
+            disp = f" ({session['displayName']})" if session.get("displayName") else ""
+            cid = f" | CustomerID: {session['customerId']}" if session.get("customerId") is not None else ""
+            exp = f" | Hết hạn: {format_epoch_ms(session.get('expireInMs'))}" if session.get("expireInMs") else ""
+            self._log(f"[SunWin] Đăng nhập thành công: {uname}{disp}{cid}{exp}")
+            if self.on_login:
+                try:
+                    self.on_login(dict(session))
+                except Exception:
+                    pass
+            return dict(session)
+
+    def login(self, force: bool = False) -> Dict[str, Any]:
+        """Public alias to authenticate and return the current SunWin session."""
+        if force:
+            self.invalidate_session()
+        return self.ensure_session(force_fresh=force)
+
+    # ---- Packet encoding / decoding ----
+
+    def _encode_packet(self, packet: Any) -> Union[str, bytes]:
+        if self.config.binary:
+            return encode_msgpack(packet)
+        return json.dumps(packet, separators=(",", ":"), ensure_ascii=False)
+
+    def _decode_packet(self, raw_data: bytes, is_binary: bool) -> Any:
+        if self.config.binary or is_binary or (len(raw_data) > 0 and raw_data[0] not in (0x5B, 0x7B)):
+            if len(raw_data) > 0 and raw_data[0] in (0x5B, 0x7B):
+                return json.loads(raw_data.decode("utf-8"))
+            return decode_msgpack(raw_data)
+        return json.loads(raw_data.decode("utf-8"))
+
+    # ---- Protocol message handlers ----
+
+    def _handle_htr_list(self, htr: List[Any]) -> List[Dict[str, Any]]:
+        if not isinstance(htr, list) or not htr:
+            return []
+        valid: List[Dict[str, Any]] = []
+        for idx, item in enumerate(htr):
+            if not isinstance(item, dict) or item.get("sid") is None:
+                continue
+            d1 = to_finite_dice(item.get("d1"))
+            d2 = to_finite_dice(item.get("d2"))
+            d3 = to_finite_dice(item.get("d3"))
+            if d1 is not None and d2 is not None and d3 is not None:
+                valid.append({"phien": item["sid"], "d1": d1, "d2": d2, "d3": d3, "order": idx})
+
+        if not valid:
+            return []
+
+        def _sort_key(rec: Dict[str, Any]) -> Tuple[int, float, int]:
+            try:
+                return (1, float(rec["phien"]), rec["order"])
+            except (TypeError, ValueError):
+                return (0, 0.0, rec["order"])
+
+        valid.sort(key=_sort_key, reverse=True)
+        imported = self.store.ingest_snapshot_newest_first(valid)
+        if imported:
+            self.metrics["status"] = "live"
+            self.metrics["lastUpdateAt"] = self.store.get_latest().get("thoi_gian")
+            self._log(f"[SunWin] Đã đồng bộ {len(imported)} phiên lịch sử từ cmd 1005 (htr).")
+            latest = self.store.get_latest()
+            self._log(
+                f"[SunWin] Phiên mới nhất #{latest['phien']}: "
+                f"{latest['ket_qua']} ({latest['xuc_xac_1']}-{latest['xuc_xac_2']}-{latest['xuc_xac_3']}) = {latest['tong']}"
+            )
+            if self.on_history:
+                try:
+                    self.on_history(self.store.get_history())
+                except Exception:
+                    pass
+        return imported
+
+    def _record_result(self, phien: Any, d1: Any, d2: Any, d3: Any) -> Optional[Dict[str, Any]]:
+        entry = self.store.process_result(phien, d1, d2, d3)
+        if entry is not None:
+            self.metrics["status"] = "live"
+            self.metrics["lastUpdateAt"] = entry["thoi_gian"]
+            self._log(
+                f"[SunWin] Phiên {entry['phien']}: {entry['ket_qua']} "
+                f"({entry['xuc_xac_1']}-{entry['xuc_xac_2']}-{entry['xuc_xac_3']}) = {entry['tong']}"
+            )
+            if self.on_result:
+                try:
+                    self.on_result(dict(entry))
+                except Exception:
+                    pass
+        return entry
+
+    def _handle_extension_response(
+        self,
+        msg: Any,
+        ws: NativeWebSocket,
+        *,
+        snapshot_event: Optional[threading.Event] = None,
+    ) -> None:
+        if not isinstance(msg, dict):
+            return
+        cmd = msg.get("cmd")
+        tel = _extract_telemetry(msg)
+        if tel:
+            with self._state_lock:
+                self._telemetry = tel
+            if self.on_telemetry:
+                try:
+                    self.on_telemetry(dict(tel))
+                except Exception:
+                    pass
+
+        if cmd == TAIXIU_CMD_SUBSCRIBE_INFO:
+            if msg.get("sid") is not None:
+                with self._state_lock:
+                    self._active_sid = str(msg["sid"])
+            if isinstance(msg.get("htr"), list):
+                self._handle_htr_list(msg["htr"])
+            if (
+                msg.get("gS") == 3
+                and msg.get("sid") is not None
+                and msg.get("d1") is not None
+                and msg.get("d2") is not None
+                and msg.get("d3") is not None
+            ):
+                self._record_result(msg["sid"], msg["d1"], msg["d2"], msg["d3"])
+            if snapshot_event is not None:
+                snapshot_event.set()
+            return
+
+        if cmd == TAIXIU_CMD_START_GAME:
+            if msg.get("sid") is not None:
+                with self._state_lock:
+                    self._active_sid = str(msg["sid"])
+            return
+
+        if cmd == TAIXIU_CMD_SHOW_RESULT:
+            sid = str(msg["sid"]) if msg.get("sid") is not None else self._active_sid
+            if sid and msg.get("d1") is not None and msg.get("d2") is not None and msg.get("d3") is not None:
+                self._record_result(sid, msg["d1"], msg["d2"], msg["d3"])
+            return
+
+        if cmd == TAIXIU_CMD_SESSION_ANALYTIC:
+            if (
+                msg.get("ended")
+                and msg.get("sid") is not None
+                and msg.get("d1") is not None
+                and msg.get("d2") is not None
+                and msg.get("d3") is not None
+            ):
+                self._record_result(msg["sid"], msg["d1"], msg["d2"], msg["d3"])
+            return
+
+        if cmd == GLOBAL_CMD_ERROR_MESSAGE and msg.get("mgs"):
+            notice = str(msg["mgs"])
+            self._log(f"[SunWin] Server notice: {notice}")
+            if AUTH_NOTICE_RE.search(notice):
+                self.invalidate_session()
+                ws.request_close(1000, "auth notice")
+            return
+
+        if cmd == 1956 and isinstance(msg.get("resultRaw"), str):
+            digits = re.sub(r"\D", "", msg["resultRaw"])
+            if len(digits) >= 3 and msg.get("sessionId"):
+                self._record_result(msg["sessionId"], int(digits[0]), int(digits[1]), int(digits[2]))
+
+    def _handle_ws_packet(
+        self,
+        packet: Any,
+        ws: NativeWebSocket,
+        *,
+        snapshot_event: Optional[threading.Event] = None,
+    ) -> Optional[str]:
+        """Process decoded WS packet. Returns `'auth_rejected'` if MiniGame rejects login."""
+        if not isinstance(packet, list) or not packet:
+            return None
+        msg_type = packet[0]
+
+        if msg_type == MSG_RES_LOGIN:
+            if len(packet) > 1 and packet[1]:
+                with self._state_lock:
+                    self._logged_in = True
+                    self._reconnect_attempts = 0
+                    self._consecutive_pre_login_closes = 0
+                    self._login_failures = 0
+                    self._ping_id = 1
+                    self._last_pong_at = now_ms()
+                    self._last_ping_sent_at = now_ms()
+                    self._waiting_pong = False
+                self.metrics["lastError"] = None
+                if self.metrics["status"] != "live":
+                    self.metrics["status"] = "connected"
+                self._log("[SunWin] MiniGame login OK -> gửi cmd 1005 (taixiuPlugin) lấy lịch sử phiên...")
+                ws.send_now(
+                    self._encode_packet(
+                        [MSG_REQ_ZONE_PLUGIN, "MiniGame", "taixiuPlugin", {"cmd": TAIXIU_CMD_SUBSCRIBE_INFO}]
+                    )
+                )
+                return None
+
+            with self._state_lock:
+                self._logged_in = False
+            self.invalidate_session()
+            self.metrics["status"] = "reauth"
+            self._log("[SunWin] MiniGame LogIn_Response = false (token hết hạn) -> sẽ đăng nhập lại.")
+            ws.request_close(1000, "reauth")
+            return "auth_rejected"
+
+        if msg_type == MSG_RES_PING:
+            with self._state_lock:
+                self._last_pong_at = now_ms()
+                self._waiting_pong = False
+                if len(packet) > 1 and isinstance(packet[1], int) and not isinstance(packet[1], bool):
+                    self._ping_id = packet[1]
+            return None
+
+        if msg_type == MSG_RES_EXTENSION and len(packet) > 1:
+            self._handle_extension_response(packet[1], ws, snapshot_event=snapshot_event)
+        return None
+
+    # ---- WebSocket URL & headers ----
+
+    def _build_ws_target(self, session: Dict[str, Any]) -> Tuple[str, Dict[str, str]]:
+        if self.config.ws_url_override:
+            base_ws = self.config.ws_url_override
+        elif self.config.binary:
+            base_ws = session.get("miniWsBinaryUrl") or DEFAULT_MINI_WS_BIN
+        else:
+            base_ws = session.get("miniWsJsonUrl") or DEFAULT_MINI_WS_JSON
+
+        sep = "&" if "?" in base_ws else "?"
+        full_url = f"{base_ws}{sep}token={urllib.parse.quote(str(session['wsToken']), safe='')}"
+        headers = {
+            "User-Agent": DEFAULT_USER_AGENT,
+            "Origin": DEFAULT_ORIGIN,
+        }
+        if self.config.proxy_key:
+            headers["x-proxy-key"] = str(self.config.proxy_key)
+        return full_url, headers
+
+    # ---- One-shot history fetch ----
+
+    def fetch_history_once(
+        self,
+        *,
+        timeout_s: float = 15.0,
+        limit: Optional[int] = None,
+        force_login: bool = False,
+    ) -> Dict[str, Any]:
+        """
+        Login (or reuse cached session), connect to MiniGame WebSocket, send `cmd 1005`,
+        wait for previous session history (`htr`), disconnect cleanly, and return results.
+        Automatically retries once with a fresh login if cached token gets HTTP 401 or `[1, false]`.
+        """
+        if force_login:
+            self.invalidate_session()
+
+        max_attempts = 2
+        last_error: Optional[Exception] = None
+
+        for attempt in range(max_attempts):
+            session = self.ensure_session(force_fresh=(attempt > 0))
+            full_url, headers = self._build_ws_target(session)
+            ws = NativeWebSocket(
+                full_url,
+                headers=headers,
+                handshake_timeout_s=min(timeout_s, self.config.handshake_timeout_ms / 1000.0),
+                verify_ssl=self.config.verify_ssl,
+            )
+            snapshot_event = threading.Event()
+            try:
+                rtt = ws.connect()
+                self.metrics["lastRttMs"] = rtt
+                self._log(
+                    f"[SunWin] WS connected ({'MessagePack' if self.config.binary else 'JSON'}, {rtt}ms)"
+                )
+                ws.send_now(
+                    self._encode_packet(
+                        [
+                            MSG_REQ_LOGIN,
+                            "MiniGame",
+                            "",
+                            "",
+                            {
+                                "info": session.get("loginInfoStr") or "",
+                                "signature": session.get("signature") or "",
+                            },
+                        ]
+                    )
+                )
+
+                deadline = time.monotonic() + timeout_s
+                auth_rejected = False
+                while time.monotonic() < deadline and not snapshot_event.is_set():
+                    remaining = max(0.01, min(0.1, deadline - time.monotonic()))
+                    msgs = ws.poll_messages(wait_s=remaining)
+                    for raw_data, is_bin in msgs:
+                        packet = self._decode_packet(raw_data, is_bin)
+                        outcome = self._handle_ws_packet(packet, ws, snapshot_event=snapshot_event)
+                        if outcome == "auth_rejected":
+                            auth_rejected = True
+                            break
+                    if auth_rejected:
+                        break
+
+                if auth_rejected:
+                    last_error = SunWinAuthError("MiniGame từ chối token ([1, false])")
+                    if attempt == 0:
+                        continue
+                    raise last_error
+
+                if not snapshot_event.is_set():
+                    raise TimeoutError(f"Quá thời gian chờ lịch sử phiên cmd 1005 ({timeout_s:.1f}s)")
+
+                history = self.store.get_history(limit=limit)
+                return {
+                    "ok": True,
+                    "username": session.get("username") or normalize_username(self.config.username),
+                    "displayName": session.get("displayName") or "",
+                    "customerId": session.get("customerId"),
+                    "expireInMs": session.get("expireInMs"),
+                    "expireAt": format_epoch_ms(session.get("expireInMs")),
+                    "activeSid": self._active_sid,
+                    "telemetry": self._telemetry,
+                    "latest": self.store.get_latest(),
+                    "stats": self.store.get_stats(),
+                    "total": len(history),
+                    "history": history,
+                }
+            except WebSocketHandshakeError as exc:
+                last_error = exc
+                if exc.status_code == 401 and attempt == 0:
+                    self._log("[SunWin] WS handshake HTTP 401 -> tự đăng nhập lại lấy token mới...")
+                    self.invalidate_session()
+                    continue
+                raise
+            finally:
+                ws.force_close()
+
+        raise last_error or SunWinError("Không lấy được lịch sử SunWin")
+
+    # ---- Realtime background loop ----
+
+    def _compute_reconnect_delay_s(self) -> float:
+        exp_ms = min(
+            int(self.config.reconnect_base_ms * (2 ** self._reconnect_attempts)),
+            self.config.reconnect_max_ms,
+        )
+        self._reconnect_attempts += 1
+        delay_ms = exp_ms
+        current_ms = now_ms()
+        if (
+            self._auth_rejected
+            and self._login_failures == 0
+            and self._session is None
+            and current_ms >= self._next_login_allowed_at
+        ):
+            delay_ms = min(exp_ms, 250)
+        if self._session is None:
+            cooldown_wait = max(0, self._next_login_allowed_at - current_ms)
+            if cooldown_wait > delay_ms:
+                delay_ms = cooldown_wait
+        return max(0.05, delay_ms / 1000.0)
+
+    def _run_loop(self) -> None:
+        while not self._stop_event.is_set():
+            self._wake_event.clear()
+            with self._state_lock:
+                self._logged_in = False
+                self._opened = False
+            self.metrics["status"] = "connecting"
+
+            try:
+                session = self.ensure_session(force_fresh=False)
+            except SunWinAuthError as exc:
+                self.metrics["errorCount"] += 1
+                self.metrics["lastError"] = str(exc)
+                self.metrics["status"] = "degraded"
+                if exc.is_cooldown:
+                    self._log(f"[SunWin] {exc}")
+                else:
+                    extra = (
+                        f" -> tạm chờ {round(exc.cooldown_ms / 1000.0)}s trước lần login /id tiếp theo."
+                        if exc.cooldown_ms
+                        else ""
+                    )
+                    self._log(f"[SunWin] Auth error: {exc}{extra}")
+                if self.on_error:
+                    try:
+                        self.on_error(str(exc))
+                    except Exception:
+                        pass
+                if exc.otp_required:
+                    self._log("[SunWin] Tài khoản yêu cầu OTP (status=110) -> dừng tự động login.")
+                    break
+                self.metrics["reconnects"] += 1
+                self._sleep_interruptible(self._compute_reconnect_delay_s())
+                continue
+            except Exception as exc:
+                self.metrics["errorCount"] += 1
+                self.metrics["lastError"] = str(exc)
+                self.metrics["status"] = "degraded"
+                self._log(f"[SunWin] Auth error: {exc}")
+                self.metrics["reconnects"] += 1
+                self._sleep_interruptible(self._compute_reconnect_delay_s())
+                continue
+
+            if self._stop_event.is_set():
+                break
+
+            full_url, headers = self._build_ws_target(session)
+            ws = NativeWebSocket(
+                full_url,
+                headers=headers,
+                handshake_timeout_s=self.config.handshake_timeout_ms / 1000.0,
+                verify_ssl=self.config.verify_ssl,
+            )
+            with self._state_lock:
+                self._ws = ws
+
+            try:
+                rtt = ws.connect()
+                with self._state_lock:
+                    self._opened = True
+                self.metrics["lastRttMs"] = rtt
+                self._log(
+                    f"[SunWin] WS connected ({'MessagePack' if self.config.binary else 'JSON'}, {rtt}ms)"
+                )
+                ws.send_now(
+                    self._encode_packet(
+                        [
+                            MSG_REQ_LOGIN,
+                            "MiniGame",
+                            "",
+                            "",
+                            {
+                                "info": session.get("loginInfoStr") or "",
+                                "signature": session.get("signature") or "",
+                            },
+                        ]
+                    )
+                )
+
+                while not self._stop_event.is_set() and not ws.closed:
+                    # Proactive token refresh before expiry (respecting >=500ms floor after login)
+                    if (
+                        self._logged_in
+                        and self._proactive_refresh_at > 0
+                        and now_ms() >= self._proactive_refresh_at
+                    ):
+                        self._log("[SunWin] Token sắp hết hạn (proactive refresh) -> làm mới phiên & kết nối lại...")
+                        self.invalidate_session()
+                        ws.request_close(1000, "proactive refresh")
+                        ws.flush_outbox()
+                        break
+
+                    # Heartbeat ping / pong timeout check
+                    if self._logged_in:
+                        cur = now_ms()
+                        if cur - self._last_ping_sent_at >= self.config.heartbeat_interval_ms:
+                            self._ping_id += 1
+                            self._last_ping_sent_at = cur
+                            self._waiting_pong = True
+                            ws.send_now(self._encode_packet([MSG_REQ_PING, "Simms", self._ping_id, 0]))
+                        if self._waiting_pong and (cur - self._last_pong_at) > (
+                            self.config.heartbeat_interval_ms + self.config.pong_timeout_ms
+                        ):
+                            self._log("[SunWin] Ping timeout -> đóng WS để kết nối lại...")
+                            ws.force_close()
+                            break
+
+                    msgs = ws.poll_messages(wait_s=0.05)
+                    for raw_data, is_bin in msgs:
+                        try:
+                            packet = self._decode_packet(raw_data, is_bin)
+                            self._handle_ws_packet(packet, ws)
+                        except Exception as parse_err:
+                            self._log(f"[SunWin] WS parse warning: {parse_err}")
+
+            except WebSocketHandshakeError as exc:
+                self.metrics["errorCount"] += 1
+                self.metrics["lastError"] = str(exc)
+                self.metrics["status"] = "degraded"
+                if exc.status_code == 401:
+                    self.invalidate_session()
+                    self._log("[SunWin] WS handshake HTTP 401 (token không hợp lệ) -> sẽ tự đăng nhập lại.")
+                elif exc.status_code == 403:
+                    self._log("[SunWin] WS handshake HTTP 403 -> giữ nguyên token hiện tại, chờ kết nối lại WS...")
+                else:
+                    self._log(f"[SunWin] WS handshake error: {exc}")
+            except ConnectionError as exc:
+                if not self._stop_event.is_set():
+                    self._log(f"[SunWin] WS closed ({exc}) -> đang kết nối lại...")
+            except Exception as exc:
+                self.metrics["errorCount"] += 1
+                self.metrics["lastError"] = str(exc)
+                self.metrics["status"] = "degraded"
+                if not self._stop_event.is_set():
+                    self._log(f"[SunWin] WS error: {exc}")
+            finally:
+                ws.force_close()
+                with self._state_lock:
+                    if self._ws is ws:
+                        self._ws = None
+                    failed_before_login = self._opened and not self._logged_in
+                    self._logged_in = False
+                    self._opened = False
+                    if failed_before_login:
+                        self._consecutive_pre_login_closes += 1
+                        if self._consecutive_pre_login_closes >= 3:
+                            self.invalidate_session()
+
+            if self._stop_event.is_set():
+                break
+
+            self.metrics["reconnects"] += 1
+            self._sleep_interruptible(self._compute_reconnect_delay_s())
+
+    def _sleep_interruptible(self, seconds: float) -> None:
+        end = time.monotonic() + max(0.0, seconds)
+        while not self._stop_event.is_set() and not self._wake_event.is_set():
+            rem = end - time.monotonic()
+            if rem <= 0:
+                break
+            self._stop_event.wait(min(0.1, rem))
+
+    def start(self) -> None:
+        """Start realtime background login + WebSocket history collector."""
+        with self._state_lock:
+            if self._thread is not None and self._thread.is_alive():
+                return
+            self._stop_event.clear()
+            self._wake_event.clear()
+            self._thread = threading.Thread(target=self._run_loop, name="SunWinClient", daemon=True)
+            self._thread.start()
+
+    def stop(self, timeout_s: float = 5.0) -> None:
+        """Stop background collector and close WebSocket cleanly."""
+        self._stop_event.set()
+        self._wake_event.set()
+        with self._state_lock:
+            ws = self._ws
+            th = self._thread
+        if ws is not None:
+            ws.request_close(1000, "shutdown")
+            ws.force_close()
+        if th is not None and th.is_alive():
+            th.join(timeout=timeout_s)
+        self.store.save_to_disk()
+
+    def trigger_relogin(self, reason: str = "Manual relogin") -> None:
+        """Invalidate current token and reconnect immediately."""
+        self._log(f"[SunWin] {reason} -> làm mới phiên đăng nhập & kết nối lại WS...")
+        self.invalidate_session()
+        with self._state_lock:
+            self._next_login_allowed_at = 0
+            self._last_login_success_at = 0
+            ws = self._ws
+        if ws is not None:
+            ws.request_close(1000, "relogin")
+        self._wake_event.set()
+
+    def request_resubscribe(self) -> bool:
+        """Re-send `cmd 1005` (`SUBSCRIBE_INFO`) over active WS to refresh history snapshot."""
+        with self._state_lock:
+            ws = self._ws
+            logged_in = self._logged_in
+        if ws is None or ws.closed or not logged_in:
+            return False
+        ws.enqueue_send(
+            self._encode_packet(
+                [MSG_REQ_ZONE_PLUGIN, "MiniGame", "taixiuPlugin", {"cmd": TAIXIU_CMD_SUBSCRIBE_INFO}]
+            )
+        )
+        return True
+
+    # ---- Read accessors ----
+
+    def get_latest(self) -> Dict[str, Any]:
+        return self.store.get_latest()
+
+    def get_history(self, limit: Optional[int] = None) -> List[Dict[str, Any]]:
+        return self.store.get_history(limit=limit)
+
+    def get_stats(self) -> Dict[str, Any]:
+        return self.store.get_stats()
+
+    def clear_history(self) -> None:
+        self.store.clear()
+
+    def get_status(self) -> Dict[str, Any]:
+        with self._state_lock:
+            sess = dict(self._session) if self._session else None
+            logged_in = self._logged_in
+            active_sid = self._active_sid
+            telemetry = dict(self._telemetry) if self._telemetry else None
+            metrics = dict(self.metrics)
+        latest = self.store.get_latest()
+        return {
+            "status": "ok",
+            "game": "SunWin_TX",
+            "connectionStatus": metrics["status"],
+            "wsLoggedIn": logged_in,
+            "protocol": "WS-MessagePack" if self.config.binary else "WS-JSON",
+            "uptimeSec": max(0, (now_ms() - self._started_at) // 1000),
+            "account": {
+                "username": (sess.get("username") if sess else normalize_username(self.config.username)),
+                "displayName": sess.get("displayName", "") if sess else "",
+                "customerId": sess.get("customerId") if sess else None,
+                "expireInMs": sess.get("expireInMs") if sess else None,
+                "expireAt": format_epoch_ms(sess.get("expireInMs")) if sess else "",
+            },
+            "activeSid": active_sid,
+            "telemetry": telemetry,
+            "latestPhien": latest.get("phien", 0),
+            "historyCount": len(self.store.get_history()),
+            "metrics": metrics,
+        }
+
+
+# ===================== BUILT-IN HTTP JSON API SERVER =====================
+
+class SunWinHttpServer:
+    """Lightweight stdlib threaded HTTP JSON server for SunWin login & history."""
+
+    def __init__(self, client: SunWinClient, host: str = "0.0.0.0", port: int = 3002) -> None:
+        self.client = client
+        self.host = host
+        self.port = port
+        self._httpd: Optional[ThreadingHTTPServer] = None
+        self._thread: Optional[threading.Thread] = None
+
+    def _make_handler(self):
+        client = self.client
+
+        class Handler(BaseHTTPRequestHandler):
+            protocol_version = "HTTP/1.1"
+
+            def log_message(self, fmt: str, *args: Any) -> None:
+                # Suppress noisy default stderr access logs
+                return
+
+            def _send_json(self, status: int, payload: Any) -> None:
+                raw = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+                self.send_response(status)
+                for k, v in CORS_HEADERS.items():
+                    self.send_header(k, v)
+                self.send_header("Content-Type", "application/json; charset=utf-8")
+                self.send_header("Content-Length", str(len(raw)))
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                self.wfile.write(raw)
+
+            def do_OPTIONS(self) -> None:
+                self.send_response(204)
+                for k, v in CORS_HEADERS.items():
+                    self.send_header(k, v)
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+
+            def do_GET(self) -> None:
+                parsed = urllib.parse.urlsplit(self.path)
+                pathname = parsed.path.rstrip("/") or "/"
+                qs = urllib.parse.parse_qs(parsed.query)
+
+                limit: Optional[int] = None
+                if "limit" in qs and qs["limit"]:
+                    try:
+                        val = int(qs["limit"][0])
+                        if val > 0:
+                            limit = val
+                    except ValueError:
+                        pass
+
+                if pathname == "/":
+                    self._send_json(
+                        200,
+                        {
+                            "service": "SunWin Tài Xỉu Standalone API (Login + History)",
+                            "endpoints": [
+                                "GET /api/health",
+                                "GET /api/latest  (alias: /api/sunwin/latest, /api/SunWin_TX/latest)",
+                                "GET /api/history?limit=20  (alias: /api/sunwin/history, /api/SunWin_TX/history)",
+                                "GET /api/stats  (alias: /api/sunwin/stats, /api/SunWin_TX/stats)",
+                                "POST /api/relogin",
+                                "POST /api/resubscribe",
+                                "DELETE /api/history",
+                            ],
+                            "status": client.get_status(),
+                            "latest": client.get_latest(),
+                        },
+                    )
+                    return
+
+                if pathname in ("/api/health", "/api/status", "/api/sunwin/status", "/api/SunWin_TX/status"):
+                    self._send_json(200, client.get_status())
+                    return
+
+                if pathname in ("/api/latest", "/api/sunwin/latest", "/api/SunWin_TX/latest", "/api/sunwin_tx/latest"):
+                    self._send_json(200, client.get_latest())
+                    return
+
+                if pathname in ("/api/history", "/api/sunwin/history", "/api/SunWin_TX/history", "/api/sunwin_tx/history"):
+                    history = client.get_history(limit=limit)
+                    self._send_json(200, {"total": len(history), "history": history})
+                    return
+
+                if pathname in ("/api/stats", "/api/sunwin/stats", "/api/SunWin_TX/stats", "/api/sunwin_tx/stats"):
+                    self._send_json(200, client.get_stats())
+                    return
+
+                self._send_json(404, {"error": "Not Found", "path": pathname})
+
+            def do_POST(self) -> None:
+                parsed = urllib.parse.urlsplit(self.path)
+                pathname = parsed.path.rstrip("/") or "/"
+
+                if pathname in ("/api/relogin", "/api/sunwin/relogin", "/api/SunWin_TX/relogin"):
+                    client.trigger_relogin("API /api/relogin")
+                    self._send_json(200, {"ok": True, "message": "Đang đăng nhập lại và kết nối lại WS SunWin"})
+                    return
+
+                if pathname in ("/api/resubscribe", "/api/sunwin/resubscribe", "/api/SunWin_TX/resubscribe"):
+                    ok = client.request_resubscribe()
+                    if not ok:
+                        self._send_json(503, {"ok": False, "error": "WebSocket SunWin chưa kết nối hoặc chưa đăng nhập"})
+                        return
+                    self._send_json(200, {"ok": True, "message": "Đã gửi lại lệnh cmd 1005 lấy lịch sử phiên"})
+                    return
+
+                self._send_json(404, {"error": "Not Found", "path": pathname})
+
+            def do_DELETE(self) -> None:
+                parsed = urllib.parse.urlsplit(self.path)
+                pathname = parsed.path.rstrip("/") or "/"
+
+                if pathname in ("/api/history", "/api/sunwin/history", "/api/SunWin_TX/history", "/api/sunwin_tx/history"):
+                    client.clear_history()
+                    self._send_json(200, {"ok": True, "game": "SunWin_TX"})
+                    return
+
+                self._send_json(404, {"error": "Not Found", "path": pathname})
+
+        return Handler
+
+    def start(self) -> int:
+        if self._httpd is not None:
+            return int(self._httpd.server_address[1])
+        self._httpd = ThreadingHTTPServer((self.host, self.port), self._make_handler())
+        self._httpd.daemon_threads = True
+        actual_port = int(self._httpd.server_address[1])
+        self._thread = threading.Thread(target=self._httpd.serve_forever, name="SunWinHttpServer", daemon=True)
+        self._thread.start()
+        return actual_port
+
+    def stop(self) -> None:
+        httpd = self._httpd
+        self._httpd = None
+        if httpd is not None:
+            try:
+                httpd.shutdown()
+                httpd.server_close()
+            except Exception:
+                pass
+
+
+# ===================== CLI DISPLAY & ENTRYPOINT =====================
+
+def format_history_table(history: List[Dict[str, Any]], limit: int = 20) -> str:
+    rows = history[:limit] if limit > 0 else history
+    if not rows:
+        return "(Chưa có lịch sử phiên nào)"
+    lines = [
+        f"{'STT':<4} {'Phiên':<12} {'Xúc Xắc':<11} {'Tổng':<6} {'Kết Quả':<8} {'Thời Gian'}",
+        "-" * 68,
+    ]
+    for idx, item in enumerate(rows, start=1):
+        dice = f"{item.get('xuc_xac_1', 0)}-{item.get('xuc_xac_2', 0)}-{item.get('xuc_xac_3', 0)}"
+        lines.append(
+            f"{idx:<4} {str(item.get('phien', '')):<12} {dice:<11} "
+            f"{str(item.get('tong', 0)):<6} {str(item.get('ket_qua', '')):<8} {item.get('thoi_gian', '')}"
+        )
+    return "\n".join(lines)
+
+
+def build_arg_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="sunwin.py",
+        description="SunWin Tài Xỉu Standalone - Đăng nhập & Lấy lịch sử phiên (không dự đoán).",
+    )
+    # Modes
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument(
+        "--once",
+        action="store_true",
+        help="Đăng nhập, lấy lịch sử phiên trước (cmd 1005 htr) một lần rồi thoát.",
+    )
+    mode.add_argument(
+        "--login-only",
+        action="store_true",
+        help="Chỉ đăng nhập /id, hiển thị thông tin token/session rồi thoát.",
+    )
+    mode.add_argument(
+        "--no-server",
+        action="store_true",
+        help="Chạy realtime trên terminal (không mở HTTP API server).",
+    )
+
+    # Credentials & endpoints
+    parser.add_argument("-u", "--username", default=None, help="Tài khoản SunWin (env: SUNWIN_USERNAME)")
+    parser.add_argument("-p", "--password", default=None, help="Mật khẩu SunWin (env: SUNWIN_PASSWORD)")
+    parser.add_argument("--api-url", default=None, help="Custom URL /id (env: SUNWIN_API_URL)")
+    parser.add_argument("--ws-url", default=None, help="Custom WS JSON URL (env: SUNWIN_WS_URL)")
+    parser.add_argument("--ws-bin-url", default=None, help="Custom WS Binary URL (env: SUNWIN_WS_BIN_URL)")
+    parser.add_argument(
+        "--direct",
+        action="store_true",
+        help="Bỏ qua Worker proxy mặc định, kết nối trực tiếp SunWin qua ACS discovery.",
+    )
+    parser.add_argument("--proxy-key", default=None, help="Header x-proxy-key nếu Worker proxy yêu cầu")
+    parser.add_argument("--binary", action="store_true", help="Dùng WebSocket MessagePack (/wsbinary)")
+    parser.add_argument("--platform-id", type=int, default=None, help="Platform ID (mặc định: 4)")
+    parser.add_argument("--device-id", default=None, help="Device ID")
+    parser.add_argument("--brand", default=None, help="Brand (mặc định: sun.win)")
+    parser.add_argument("--hw", default=None, help="Override Base64 hw (bỏ qua tải Cocos bundle)")
+    parser.add_argument("--hsk", default=None, help="Override HSK trực tiếp")
+    parser.add_argument("--force-login", action="store_true", help="Bỏ qua session cache, đăng nhập /id mới")
+    parser.add_argument("--insecure", action="store_true", help="Bỏ kiểm tra chứng chỉ SSL/TLS")
+
+    # Storage & output
+    parser.add_argument("--data-dir", default=None, help="Thư mục lưu sunwin_session.json & sunwin_history.json")
+    parser.add_argument("--session-file", default=None, help="Đường dẫn file lưu phiên đăng nhập")
+    parser.add_argument("--history-file", default=None, help="Đường dẫn file lưu lịch sử phiên JSON")
+    parser.add_argument("--no-persist", action="store_true", help="Không đọc/ghi file session & history trên đĩa")
+    parser.add_argument("--max-history", type=int, default=100, help="Số phiên tối đa lưu trong lịch sử (mặc định: 100)")
+    parser.add_argument("--limit", type=int, default=20, help="Số phiên hiển thị ở chế độ --once (mặc định: 20)")
+    parser.add_argument("--timeout", type=float, default=15.0, help="Timeout chờ phản hồi (giây, mặc định: 15)")
+    parser.add_argument("--json", action="store_true", dest="as_json", help="Xuất kết quả dạng JSON (--once / --login-only)")
+    parser.add_argument("-o", "--output", default=None, help="Ghi kết quả JSON ra file (--once / --login-only)")
+
+    # HTTP server
+    parser.add_argument("--host", default=os.environ.get("HOST", "0.0.0.0"), help="HTTP server host (mặc định: 0.0.0.0)")
+    parser.add_argument(
+        "--port",
+        type=int,
+        default=int(os.environ.get("PORT", "3002") or "3002"),
+        help="HTTP server port (mặc định: 3002)",
+    )
+    return parser
+
+
+def build_config_from_args(args: argparse.Namespace) -> SunWinConfig:
+    cfg = SunWinConfig()
+    if args.username is not None:
+        cfg.username = args.username
+    if args.password is not None:
+        cfg.password = args.password
+    if args.direct:
+        cfg.api_url = ""
+        cfg.mini_ws_json_url = ""
+        cfg.mini_ws_binary_url = ""
+    if args.api_url is not None:
+        cfg.api_url = args.api_url
+    if args.ws_url is not None:
+        cfg.mini_ws_json_url = args.ws_url
+    if args.ws_bin_url is not None:
+        cfg.mini_ws_binary_url = args.ws_bin_url
+    if args.proxy_key is not None:
+        cfg.proxy_key = args.proxy_key
+    if args.binary:
+        cfg.binary = True
+    if args.platform_id is not None:
+        cfg.platform_id = args.platform_id
+    if args.device_id is not None:
+        cfg.device_id = args.device_id
+    if args.brand is not None:
+        cfg.brand = args.brand
+    if args.hw is not None:
+        cfg.hw = args.hw
+    if args.hsk is not None:
+        cfg.hsk = args.hsk
+    if args.insecure:
+        cfg.verify_ssl = False
+    if args.max_history > 0:
+        cfg.max_history = args.max_history
+
+    if args.no_persist:
+        cfg.persist_session = False
+        cfg.persist_history = False
+        cfg.session_file = None
+        cfg.history_file = None
     else:
-        body = request.get_json(silent=True) or {}
-        amount_raw = body.get('amount') or request.args.get('amount') or '0'
-    try:
-        amount = int(float(str(amount_raw).replace(',', '').replace('.', '') or 0))
-    except (TypeError, ValueError):
-        amount = 0
-    if amount <= 0:
-        return jsonify({'trang_thai': False, 'loi': 'Thieu tham so amount'}), 400
-    try:
-        res = perform_cashin(record['tokens']['accessToken'], record['tokens']['jwtToken'], amount)
-        data = res.get('data') or {}
-        qr_b64 = data.get('qr_base64') or data.get('qr') or ''
-        qr_image_url = qr_b64 if str(qr_b64).startswith('data:image') else (f'data:image/png;base64,{qr_b64}' if qr_b64 else '')
-        payload = {'trang_thai': bool(res.get('success')), 'api_version': API_VERSION,
-                   'so_tien': amount, 'code': res.get('code'),
-                   'thong_bao': res.get('message', ''),
-                   'loi': '' if res.get('success') else res.get('message', ''),
-                   'ngan_hang': data.get('type', ''),
-                   'so_tai_khoan': data.get('receiver', ''),
-                   'ten_tai_khoan': data.get('name', ''),
-                   'noi_dung': data.get('msg', ''),
-                   'qr_base64': qr_b64, 'qr_image_url': qr_image_url,
-                   'url': data.get('url', ''), 'qr_link': data.get('qr_link', ''),
-                   'random_number': data.get('random_number'),
-                   'list_bank': data.get('list_bank', []),
-                   'het_han': data.get('expired', 0), 'chi_tiet': data}
-        return app.response_class(response=json.dumps(payload, ensure_ascii=False, separators=(',', ':')),
-                                  status=200, mimetype='application/json; charset=utf-8')
-    except requests.RequestException as exc:
-        return jsonify({'trang_thai': False, 'loi': f'Lỗi kết nối: {exc}'}), 502
-    except Exception as exc:
-        return jsonify({'trang_thai': False, 'loi': f'Lỗi xử lý: {exc}'}), 500
+        base_dir = args.data_dir or os.path.dirname(os.path.abspath(__file__))
+        cfg.session_file = args.session_file or os.path.join(base_dir, "sunwin_session.json")
+        cfg.history_file = args.history_file or os.path.join(base_dir, "sunwin_history.json")
+    return cfg
 
 
-if __name__ == '__main__':
-    print(f'HuyDaiXuVN LC79 Server v{API_VERSION} chạy tại: http://127.0.0.1:5000')
-    app.run(host='0.0.0.0', port=5000, debug=False)
+def main(argv: Optional[List[str]] = None) -> int:
+    _configure_stdio_utf8()
+    parser = build_arg_parser()
+    args = parser.parse_args(argv)
+    cfg = build_config_from_args(args)
+
+    # Suppress banner logs to stdout when --json is requested (send logs to stderr)
+    log_fn = (lambda msg: print(msg, file=sys.stderr, flush=True)) if args.as_json else (lambda msg: print(msg, flush=True))
+    client = SunWinClient(cfg, logger=log_fn)
+
+    # Mode 1: Login only
+    if args.login_only:
+        try:
+            sess = client.login(force=args.force_login)
+        except Exception as exc:
+            if args.as_json:
+                print(json.dumps({"ok": False, "error": str(exc)}, ensure_ascii=False))
+            else:
+                print(f"[LỖI] {exc}", file=sys.stderr)
+            return 1
+
+        if args.output:
+            with open(args.output, "w", encoding="utf-8") as fh:
+                json.dump(sess, fh, ensure_ascii=False, indent=2)
+
+        if args.as_json:
+            print(json.dumps(sess, ensure_ascii=False, indent=2))
+        else:
+            print("=" * 60)
+            print("                 SUNWIN LOGIN THÀNH CÔNG")
+            print("=" * 60)
+            print(f"Username    : {sess.get('username')}")
+            print(f"DisplayName : {sess.get('displayName')}")
+            print(f"CustomerID  : {sess.get('customerId')}")
+            print(f"Expire At   : {format_epoch_ms(sess.get('expireInMs'))}")
+            print(f"API URL     : {sess.get('apiUrl')}")
+            print(f"WS JSON URL : {sess.get('miniWsJsonUrl')}")
+            print(f"WS BIN URL  : {sess.get('miniWsBinaryUrl')}")
+            print(f"wsToken     : {str(sess.get('wsToken', ''))[:40]}...")
+            print(f"signature   : {str(sess.get('signature', ''))[:40]}...")
+            if cfg.session_file:
+                print(f"Session File: {cfg.session_file}")
+            print("=" * 60)
+        return 0
+
+    # Mode 2: One-shot fetch previous session history
+    if args.once:
+        try:
+            result = client.fetch_history_once(
+                timeout_s=args.timeout,
+                limit=args.limit if args.limit > 0 else None,
+                force_login=args.force_login,
+            )
+        except Exception as exc:
+            if args.as_json:
+                print(json.dumps({"ok": False, "error": str(exc)}, ensure_ascii=False))
+            else:
+                print(f"[LỖI] {exc}", file=sys.stderr)
+            return 1
+
+        if args.output:
+            with open(args.output, "w", encoding="utf-8") as fh:
+                json.dump(result, fh, ensure_ascii=False, indent=2)
+
+        if args.as_json:
+            print(json.dumps(result, ensure_ascii=False, indent=2))
+        else:
+            stats = result["stats"]
+            print()
+            print("=" * 68)
+            print(
+                f"  SUNWIN TÀI XỈU - LỊCH SỬ {result['total']} PHIÊN GẦN NHẤT "
+                f"(Tài: {stats['tai']} / {stats['taiRatio']}% | Xỉu: {stats['xiu']} / {stats['xiuRatio']}%)"
+            )
+            print("=" * 68)
+            print(format_history_table(result["history"], limit=args.limit))
+            print("-" * 68)
+            print(f"Cầu gần nhất (cũ -> mới): {stats['cau_gan_nhat']}")
+            if result.get("activeSid"):
+                print(f"Phiên đang chạy         : #{result['activeSid']}")
+            if cfg.history_file:
+                print(f"Đã lưu lịch sử tại      : {cfg.history_file}")
+            print("=" * 68)
+        return 0
+
+    # Mode 3 / 4: Realtime live collector (+ optional HTTP JSON API server)
+    if args.force_login:
+        client.invalidate_session()
+
+    def _on_first_history(hist: List[Dict[str, Any]]) -> None:
+        if hist:
+            print()
+            print(format_history_table(hist, limit=min(args.limit, 15)))
+            print()
+
+    printed_once = {"done": False}
+
+    def _history_cb(hist: List[Dict[str, Any]]) -> None:
+        if not printed_once["done"]:
+            printed_once["done"] = True
+            _on_first_history(hist)
+
+    client.on_history = _history_cb
+
+    http_server: Optional[SunWinHttpServer] = None
+    actual_port: Optional[int] = None
+    if not args.no_server:
+        http_server = SunWinHttpServer(client, host=args.host, port=args.port)
+        actual_port = http_server.start()
+
+    stop_flag = threading.Event()
+
+    def _handle_sig(signum: int, _frame: Any) -> None:
+        if not stop_flag.is_set():
+            print(f"\n[SunWin] Nhận tín hiệu dừng ({signum}), đang lưu dữ liệu & đóng kết nối...")
+            stop_flag.set()
+
+    signal.signal(signal.SIGINT, _handle_sig)
+    if hasattr(signal, "SIGTERM"):
+        signal.signal(signal.SIGTERM, _handle_sig)
+
+    print("=" * 64)
+    print("        SUNWIN TÀI XỈU STANDALONE (LOGIN + HISTORY)")
+    print("=" * 64)
+    print(f"Tài khoản     : {cfg.username}")
+    print(f"Giao thức WS  : {'MessagePack (/wsbinary)' if cfg.binary else 'JSON (/websocket)'}")
+    print(f"Endpoint /id  : {cfg.api_url or 'ACS Dynamic Discovery'}")
+    if cfg.history_file:
+        print(f"File lịch sử  : {cfg.history_file}")
+    if cfg.session_file:
+        print(f"File session  : {cfg.session_file}")
+    if actual_port is not None:
+        print(f"API Health    : http://localhost:{actual_port}/api/health")
+        print(f"API Latest    : http://localhost:{actual_port}/api/sunwin/latest")
+        print(f"API History   : http://localhost:{actual_port}/api/sunwin/history")
+        print(f"API Stats     : http://localhost:{actual_port}/api/sunwin/stats")
+        print(f"API Relogin   : POST http://localhost:{actual_port}/api/relogin")
+    print("=" * 64)
+
+    client.start()
+
+    try:
+        while not stop_flag.is_set():
+            stop_flag.wait(0.5)
+    finally:
+        client.stop()
+        if http_server is not None:
+            http_server.stop()
+
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
